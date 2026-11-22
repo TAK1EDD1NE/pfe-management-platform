@@ -1,0 +1,18 @@
+export const AUDIT_LABELS: Record<string, string> = {
+  SUBJECT_CREATED: "a créé un sujet",
+  SUBJECT_UPDATED: "a modifié un sujet",
+  SUBJECT_SUBMITTED: "a soumis un sujet",
+  SUBJECT_APPROVED: "a validé un sujet",
+  SUBJECT_REFUSED: "a refusé un sujet",
+  SUBJECT_CHANGES_REQUESTED: "a demandé des modifications",
+  SUBJECT_CLOSED: "a clôturé un sujet",
+  APPLICATION_CREATED: "a déposé une candidature",
+  APPLICATION_ACCEPTED: "a accepté une candidature",
+  APPLICATION_REFUSED: "a refusé une candidature",
+  ASSIGNMENT_CREATED: "a affecté un étudiant",
+  ASSIGNMENT_VALIDATED: "a validé une affectation",
+  ASSIGNMENT_CANCELLED: "a annulé une affectation",
+  DOCUMENT_UPLOADED: "a déposé un document",
+  DEFENSE_SCHEDULED: "a programmé une soutenance",
+  DEFENSE_REPORT_UPLOADED: "a déposé un rapport de soutenance",
+};
