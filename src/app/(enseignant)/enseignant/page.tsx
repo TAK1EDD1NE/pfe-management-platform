@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { notifications, subjects } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
 import { countByStatus, countOpenSubjects } from "@/lib/services/subjects";
+import { pendingApplicationsCount } from "@/lib/services/applications";
 import { PageHeader } from "@/components/app-shell";
 import { SubjectStatusBadge } from "@/components/subjects/subject-status-badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export default async function TeacherDashboard() {
   const user = await requirePage("TEACHER");
   const db = await getDb();
 
-  const [rows, open, notes] = await Promise.all([
+  const [rows, open, notes, pendingApplications] = await Promise.all([
     db
       .select({ status: subjects.status })
       .from(subjects)
@@ -34,10 +35,10 @@ export default async function TeacherDashboard() {
       .where(eq(notifications.userId, user.userId))
       .orderBy(desc(notifications.createdAt))
       .limit(5),
+    pendingApplicationsCount(db, user.userId),
   ]);
 
   const byStatus = countByStatus(rows);
-  const waiting = byStatus.SUBMITTED + byStatus.UNDER_REVIEW;
 
   return (
     <div>
@@ -77,9 +78,9 @@ export default async function TeacherDashboard() {
             icon: CheckCircle2,
           },
           {
-            label: "En attente",
-            value: waiting,
-            hint: "En cours d'examen",
+            label: "Candidatures à traiter",
+            value: pendingApplications,
+            hint: "En attente de votre décision",
             icon: Clock,
           },
         ].map((stat) => {

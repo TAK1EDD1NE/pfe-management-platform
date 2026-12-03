@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { CalendarClock, FileText, FolderKanban } from "lucide-react";
 import { getDb } from "@/lib/db";
@@ -77,6 +78,14 @@ export default async function StudentDashboard() {
       <PageHeader
         title={`Bonjour ${user.firstName}`}
         description="Suivez vos candidatures, votre affectation et les documents de votre projet."
+        actions={
+          <Link
+            href="/etudiant/sujets"
+            className="rounded-lg bg-blue-800 px-3 py-2 text-[13px] font-medium text-white hover:bg-blue-900"
+          >
+            Consulter les sujets
+          </Link>
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -201,7 +210,7 @@ export default async function StudentDashboard() {
       </div>
 
       <p className="mt-6 text-[12px] text-slate-400">
-        Le catalogue des sujets et le dépôt des documents seront ouverts dans votre
+        Les documents obligatoires et le suivi de soutenance seront ouverts dans votre
         espace au fil des prochains sprints.
       </p>
     </div>

@@ -49,7 +49,13 @@ export type DomainErrorCode =
   | "FORBIDDEN"
   | "QUOTA_EXCEEDED"
   | "COMMENT_REQUIRED"
-  | "UNKNOWN_STATUS";
+  | "UNKNOWN_STATUS"
+  | "SUBJECT_NOT_OPEN"
+  | "ALREADY_APPLIED"
+  | "ALREADY_ASSIGNED"
+  | "NO_SEATS"
+  | "APPLICATION_NOT_PENDING"
+  | "NOT_FOUND";
 
 export class DomainError extends Error {
   constructor(
