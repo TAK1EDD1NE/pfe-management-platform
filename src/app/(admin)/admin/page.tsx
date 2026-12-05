@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { auditLogs, subjects, users } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
 import { countByStatus } from "@/lib/services/subjects";
+import { assignmentStats } from "@/lib/services/applications";
 import { PageHeader } from "@/components/app-shell";
 import { SubjectStatusBadge } from "@/components/subjects/subject-status-badge";
 import {
@@ -22,7 +23,7 @@ export default async function AdminDashboard() {
   await requirePage("ADMIN");
   const db = await getDb();
 
-  const [subjectRows, teacherRows, studentRows, pending, recentAudit] =
+  const [subjectRows, teacherRows, studentRows, pending, recentAudit, assignStats] =
     await Promise.all([
       db.select({ status: subjects.status }).from(subjects),
       db
@@ -58,6 +59,7 @@ export default async function AdminDashboard() {
         .leftJoin(users, eq(users.id, auditLogs.actorId))
         .orderBy(desc(auditLogs.createdAt))
         .limit(6),
+      assignmentStats(db),
     ]);
 
   const byStatus = countByStatus(subjectRows);
@@ -86,7 +88,7 @@ export default async function AdminDashboard() {
     {
       label: "Étudiants",
       value: Number(studentRows[0]?.value ?? 0),
-      hint: "Listes importées du système institutionnel",
+      hint: `${assignStats.assignedStudents} affectés · ${assignStats.unassignedStudents} sans sujet`,
       icon: GraduationCap,
     },
   ];

@@ -15,6 +15,13 @@ autre membre. Le code généré par assistance IA est relu ligne à ligne comme 
 | 2026-11-25 | `feat/seed` — données de démonstration | Dev 3 | Dev 2 | Approuvé, idempotence vérifiée |
 | 2026-11-30 | `test/e2e-sprint-1` — parcours Playwright | Dev 1 | SM | Approuvé après stabilisation des sélecteurs |
 | 2026-11-30 | `ci/pipeline` — workflow GitHub Actions | Dev 2 | Dev 1 | Approuvé, cache npm activé |
+| 2026-12-01 | `feat/application-domain` — règles de candidature | Dev 2 | Dev 3 | Approuvé, cas capacité couvert |
+| 2026-12-01 | `feat/application-services` — candidature, décision, annulation | Dev 2 | Dev 1 | 1 remarque : refuser les autres candidatures dans la même transaction (corrigé) |
+| 2026-12-03 | `feat/student-catalogue` — catalogue et fiche sujet | Dev 3 | Dev 2 | Approuvé, badges de statut harmonisés |
+| 2026-12-03 | `feat/teacher-decisions` — page de candidatures et décision | Dev 1 | SM | Approuvé après ajout du filtre par sujet |
+| 2026-12-05 | `feat/admin-assignments` — supervision et filtres | Dev 1 | Dev 2 | Approuvé, index sur `assignments.teacher_id` confirmé |
+| 2026-12-05 | `feat/exports` — PDF et Excel | Dev 2 | Dev 3 | Approuvé, en-têtes et colonnes vérifiés par test |
+| 2026-12-07 | `test/e2e-sprint-2` — parcours candidature/affectation/export | Dev 1 | SM | Approuvé après attente explicite des navigations |
 
 ## Règles de revue
 
