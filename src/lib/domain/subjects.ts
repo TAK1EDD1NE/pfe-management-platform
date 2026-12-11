@@ -55,6 +55,7 @@ export type DomainErrorCode =
   | "ALREADY_ASSIGNED"
   | "NO_SEATS"
   | "APPLICATION_NOT_PENDING"
+  | "INVALID_FILE"
   | "NOT_FOUND";
 
 export class DomainError extends Error {
