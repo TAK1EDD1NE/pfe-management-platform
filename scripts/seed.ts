@@ -1,6 +1,8 @@
 import "dotenv/config";
 import { sql } from "drizzle-orm";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { closeDb, getDb } from "../src/lib/db";
+import { getStorage } from "../src/lib/storage";
 import {
   applications,
   assignments,
@@ -251,6 +253,11 @@ async function main() {
     },
   ];
 
+  const assignmentByEmail = new Map<
+    string,
+    { id: string; subjectId: string; studentId: string; teacherId: string }
+  >();
+
   for (const plan of applicationPlan) {
     const subject = pick(plan.title);
     const student = studentByEmail.get(plan.email)!;
@@ -268,17 +275,26 @@ async function main() {
       .returning();
 
     if (plan.status === "ACCEPTED") {
-      await db.insert(assignments).values({
+      const inserted = await db
+        .insert(assignments)
+        .values({
+          subjectId: subject.id,
+          studentId: student.id,
+          teacherId: subject.teacherId,
+          status:
+            plan.email === "mohamed.zerrouki@estin.dz" ? "VALIDATED" : "ASSIGNED",
+          assignedAt: new Date(subject.createdAt),
+          validatedAt:
+            plan.email === "mohamed.zerrouki@estin.dz"
+              ? new Date(subject.createdAt)
+              : null,
+        })
+        .returning({ id: assignments.id });
+      assignmentByEmail.set(plan.email, {
+        id: inserted[0].id,
         subjectId: subject.id,
         studentId: student.id,
         teacherId: subject.teacherId,
-        status:
-          plan.email === "mohamed.zerrouki@estin.dz" ? "VALIDATED" : "ASSIGNED",
-        assignedAt: new Date(subject.createdAt),
-        validatedAt:
-          plan.email === "mohamed.zerrouki@estin.dz"
-            ? new Date(subject.createdAt)
-            : null,
       });
     }
 
@@ -288,6 +304,93 @@ async function main() {
       entityType: "application",
       entityId: application.id,
       summary: { student: plan.email, subject: subject.title },
+    });
+  }
+
+  async function buildSamplePdf(title: string, lines: string[]): Promise<Uint8Array> {
+    const pdf = await PDFDocument.create();
+    const page = pdf.addPage([595, 842]);
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    page.drawText("ESTIN — Projet de fin d'études 2026-2027", {
+      x: 50,
+      y: 790,
+      size: 9,
+      font,
+      color: rgb(0.4, 0.4, 0.4),
+    });
+    page.drawText(title, {
+      x: 50,
+      y: 752,
+      size: 17,
+      font: bold,
+      color: rgb(0.12, 0.25, 0.6),
+    });
+    let y = 715;
+    for (const line of lines) {
+      page.drawText(line, { x: 50, y, size: 11, font });
+      y -= 18;
+    }
+    return pdf.save();
+  }
+
+  async function addSampleDocument(input: {
+    assignment: { id: string; subjectId: string; studentId: string; teacherId: string };
+    kind: "AUTHORIZATION" | "THESIS" | "PLAGIARISM";
+    uploadedBy: string;
+    title: string;
+  }) {
+    const bytes = await buildSamplePdf(input.title, [
+      "Document de démonstration généré pour la plateforme PFE ESTIN.",
+      `Type : ${input.kind}`,
+      "Ce fichier ne contient aucune donnée réelle.",
+    ]);
+    const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const key = `documents/${input.assignment.subjectId}/${input.kind.toLowerCase()}-v1-${stamp}.pdf`;
+    await getStorage().put(key, bytes, "application/pdf");
+    await db.insert(documents).values({
+      kind: input.kind,
+      subjectId: input.assignment.subjectId,
+      studentId: input.assignment.studentId,
+      uploadedBy: input.uploadedBy,
+      filename: `${input.kind.toLowerCase()}-demo.pdf`,
+      mimeType: "application/pdf",
+      sizeBytes: bytes.byteLength,
+      storageKey: key,
+      version: 1,
+      isLive: true,
+    });
+  }
+
+  const completeDossier = assignmentByEmail.get("mohamed.zerrouki@estin.dz");
+  if (completeDossier) {
+    await addSampleDocument({
+      assignment: completeDossier,
+      kind: "AUTHORIZATION",
+      uploadedBy: completeDossier.teacherId,
+      title: "Autorisation de soutenance",
+    });
+    await addSampleDocument({
+      assignment: completeDossier,
+      kind: "THESIS",
+      uploadedBy: completeDossier.studentId,
+      title: "Mémoire final — plateforme de télémédecine",
+    });
+    await addSampleDocument({
+      assignment: completeDossier,
+      kind: "PLAGIARISM",
+      uploadedBy: completeDossier.studentId,
+      title: "Rapport de plagiat",
+    });
+  }
+
+  const partialDossier = assignmentByEmail.get("ilyes.bensalem@estin.dz");
+  if (partialDossier) {
+    await addSampleDocument({
+      assignment: partialDossier,
+      kind: "AUTHORIZATION",
+      uploadedBy: partialDossier.teacherId,
+      title: "Autorisation de soutenance",
     });
   }
 
