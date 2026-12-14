@@ -39,13 +39,14 @@ export default async function TeacherStudentsPage() {
                 <TableHead>Sujet</TableHead>
                 <TableHead className="w-32">Affecté le</TableHead>
                 <TableHead className="w-28">Statut</TableHead>
+                <TableHead className="w-20" />
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={7}
+                    colSpan={8}
                     className="py-12 text-center text-[13px] text-slate-500"
                   >
                     Aucun étudiant affecté pour le moment.
@@ -79,6 +80,14 @@ export default async function TeacherStudentsPage() {
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
                       {fr.assignmentStatuses[row.status]}
+                    </TableCell>
+                    <TableCell className="pr-4 text-right">
+                      <a
+                        href={`/enseignant/etudiants/${row.id}`}
+                        className="text-[12px] font-medium text-blue-700 hover:underline"
+                      >
+                        Dossier
+                      </a>
                     </TableCell>
                   </TableRow>
                 ))

@@ -22,7 +22,7 @@ node scripts/dora.mjs
 | Sprint | Déploiements | Fréquence | Changements échoués | Taux d'échec | MTTR |
 |---|---|---|---|---|---|
 | Sprint 1 | 0 (pas encore de production) | — | 0 | — | — |
-| Sprint 2 | 0 (déploiement de démonstration Docker local) | — | 0 | — | — |
+| Sprint 2 | 0 (démonstration locale, stockage disque) | — | 0 | — | — |
 | Sprint 3 | à compléter | | | | |
 
 > Les valeurs sont mises à jour à chaque revue de sprint et reportées dans le

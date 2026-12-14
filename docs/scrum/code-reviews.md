@@ -22,6 +22,13 @@ autre membre. Le code généré par assistance IA est relu ligne à ligne comme 
 | 2026-12-05 | `feat/admin-assignments` — supervision et filtres | Dev 1 | Dev 2 | Approuvé, index sur `assignments.teacher_id` confirmé |
 | 2026-12-05 | `feat/exports` — PDF et Excel | Dev 2 | Dev 3 | Approuvé, en-têtes et colonnes vérifiés par test |
 | 2026-12-07 | `test/e2e-sprint-2` — parcours candidature/affectation/export | Dev 1 | SM | Approuvé après attente explicite des navigations |
+| 2026-12-09 | `feat/document-domain` — règles de dépôt et de complétude | Dev 2 | Dev 3 | Approuvé, cas version couvert |
+| 2026-12-09 | `feat/storage` — adaptateur disque local et Vercel Blob | Dev 1 | Dev 2 | Approuvé, contrôle de clé et nettoyage sur échec |
+| 2026-12-11 | `feat/document-services` — dépôt, versions, notifications | Dev 2 | Dev 1 | 1 remarque : transaction et suppression du fichier en cas d'échec (corrigé) |
+| 2026-12-11 | `feat/document-routes` — upload et download authentifiés | Dev 1 | SM | Approuvé, en-têtes de téléchargement vérifiés |
+| 2026-12-13 | `feat/teacher-dossier` — dossier étudiant et autorisation | Dev 3 | Dev 2 | Approuvé, checklist partagée |
+| 2026-12-13 | `feat/admin-dossiers` — suivi des dossiers complets | Dev 1 | Dev 3 | Approuvé après ajout des compteurs |
+| 2026-12-14 | `test/e2e-sprint-2-documents` — dépôt, complétude, téléchargement | Dev 2 | SM | Approuvé après correction du sélecteur de soumission |
 
 ## Règles de revue
 
