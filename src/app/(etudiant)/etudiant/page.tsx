@@ -9,6 +9,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
+import { listDefenses } from "@/lib/services/defenses";
 import { PageHeader } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -33,7 +34,7 @@ export default async function StudentDashboard() {
   const user = await requirePage("STUDENT");
   const db = await getDb();
 
-  const [applicationRows, assignmentRows] = await Promise.all([
+  const [applicationRows, assignmentRows, defenseRows] = await Promise.all([
     db
       .select({
         id: applications.id,
@@ -69,6 +70,7 @@ export default async function StudentDashboard() {
         ),
       )
       .limit(1),
+    listDefenses(db, { studentId: user.userId }),
   ]);
 
   const assignment = assignmentRows[0];
@@ -102,7 +104,7 @@ export default async function StudentDashboard() {
           },
           {
             label: "Soutenances à venir",
-            value: "0",
+            value: defenseRows.filter((row) => row.status === "SCHEDULED").length,
             icon: CalendarClock,
           },
         ].map((stat) => {

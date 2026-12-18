@@ -6,6 +6,7 @@ import { auditLogs, subjects, users } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
 import { countByStatus } from "@/lib/services/subjects";
 import { assignmentStats } from "@/lib/services/applications";
+import { defenseStats, eligibleAssignments } from "@/lib/services/defenses";
 import { PageHeader } from "@/components/app-shell";
 import { SubjectStatusBadge } from "@/components/subjects/subject-status-badge";
 import {
@@ -23,7 +24,7 @@ export default async function AdminDashboard() {
   await requirePage("ADMIN");
   const db = await getDb();
 
-  const [subjectRows, teacherRows, studentRows, pending, recentAudit, assignStats] =
+  const [subjectRows, teacherRows, studentRows, pending, recentAudit, assignStats, defenseCounts, readyToSchedule] =
     await Promise.all([
       db.select({ status: subjects.status }).from(subjects),
       db
@@ -60,6 +61,8 @@ export default async function AdminDashboard() {
         .orderBy(desc(auditLogs.createdAt))
         .limit(6),
       assignmentStats(db),
+      defenseStats(db),
+      eligibleAssignments(db),
     ]);
 
   const byStatus = countByStatus(subjectRows);
@@ -211,6 +214,53 @@ export default async function AdminDashboard() {
                   </li>
                 ))}
               </ul>
+            </CardContent>
+          </Card>
+
+          <Card className="gap-0 border-slate-200 shadow-none">
+            <CardHeader className="flex-row items-center justify-between border-b border-slate-100 py-3">
+              <CardTitle className="text-sm">Soutenances</CardTitle>
+              <Link
+                href="/admin/soutenances"
+                className="text-[12px] font-medium text-blue-700 hover:underline"
+              >
+                Gérer
+              </Link>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-2 p-4 text-center">
+              {[
+                { label: "Programmées", value: defenseCounts.scheduled },
+                { label: "Réalisées", value: defenseCounts.held },
+                { label: "Rapports", value: defenseCounts.reported },
+              ].map((item) => (
+                <div key={item.label}>
+                  <p className="text-xl font-semibold tabular-nums text-slate-900">
+                    {item.value}
+                  </p>
+                  <p className="text-[10px] tracking-wide text-slate-500 uppercase">
+                    {item.label}
+                  </p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <Card className="gap-0 border-slate-200 shadow-none">
+            <CardContent className="flex items-center justify-between p-4">
+              <div>
+                <p className="text-[12px] font-medium text-slate-800">
+                  Dossiers prêts à programmer
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Complétude vérifiée, sans soutenance
+                </p>
+              </div>
+              <Link
+                href="/admin/soutenances/nouvelle"
+                className="rounded-lg bg-blue-800 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-blue-900"
+              >
+                {readyToSchedule.length} dossier(s)
+              </Link>
             </CardContent>
           </Card>
 
