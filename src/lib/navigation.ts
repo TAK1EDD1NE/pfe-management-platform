@@ -29,7 +29,7 @@ export type NavItem = {
 };
 
 /** Bumped at the end of each sprint. */
-export const CURRENT_SPRINT = 2;
+export const CURRENT_SPRINT = 3;
 
 export const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ADMIN: [
