@@ -67,6 +67,21 @@ npm run db:seed
 | `npm run db:migrate` | Applique les migrations à `DATABASE_URL` |
 | `npm run db:seed` | Réinitialise et remplit la base de démonstration |
 
+## Fonctionnalités livrées
+
+- **Sujets** : fiche complète, cycle de vie en 7 statuts, validation motivée,
+  quota de 3 sujets ouverts par enseignant, historique d'audit.
+- **Candidatures** : catalogue filtrable, candidature motivée, retrait, décision de
+  l'enseignant, affectation automatique et refus des candidatures concurrentes.
+- **Affectations** : supervision administrative, filtres formation/spécialité/groupe/
+  encadrant, étudiants sans sujet, export PDF et Excel.
+- **Dossiers** : autorisation de soutenance, mémoire et rapport de plagiat,
+  versionnement, calcul de complétude, téléchargement authentifié.
+- **Soutenances** : programmation avec contrôle des conflits (salle, jury, étudiant,
+  encadrant), jury de trois membres avec président, rapport final et archivage.
+- **Pilotage** : tableau de bord, notifications et journal d'audit de toutes les
+  décisions.
+
 ## Architecture
 
 ```
@@ -93,7 +108,9 @@ dans une même transaction.
 
 ## Documentation
 
-- `docs/superpowers/specs/` — spécification fonctionnelle et technique
+- `docs/adr/` — décisions d'architecture (PGlite externalisé, double moteur de base,
+  interface institutionnelle)
 - `docs/scrum/` — backlog produit, backlogs de sprint, Definition of Done, revues,
   rétrospectives, journal des revues de code, métriques DORA
 - `docs/deploiement.md` — déploiement Vercel + Neon et reconstruction Docker
+- `docs/architecture.md` — vue d'ensemble des composants et des flux

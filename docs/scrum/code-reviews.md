@@ -29,6 +29,14 @@ autre membre. Le code généré par assistance IA est relu ligne à ligne comme 
 | 2026-12-13 | `feat/teacher-dossier` — dossier étudiant et autorisation | Dev 3 | Dev 2 | Approuvé, checklist partagée |
 | 2026-12-13 | `feat/admin-dossiers` — suivi des dossiers complets | Dev 1 | Dev 3 | Approuvé après ajout des compteurs |
 | 2026-12-14 | `test/e2e-sprint-2-documents` — dépôt, complétude, téléchargement | Dev 2 | SM | Approuvé après correction du sélecteur de soumission |
+| 2026-12-15 | `feat/defense-domain` — créneaux, jury et conflits | Dev 2 | Dev 3 | Approuvé, quatre types de conflit couverts |
+| 2026-12-15 | `feat/defense-services` — programmation et notifications | Dev 2 | Dev 1 | 1 remarque : vérifier la complétude avant insertion (corrigé) |
+| 2026-12-18 | `feat/defense-ui` — formulaire et liste des soutenances | Dev 1 | SM | Approuvé, messages de conflit explicites |
+| 2026-12-18 | `feat/defense-report` — dépôt et téléchargement du rapport | Dev 1 | Dev 2 | Approuvé, contrôle président/administration testé |
+| 2026-12-20 | `feat/dashboard-defenses` — indicateurs et dossiers prêts | Dev 3 | Dev 2 | Approuvé, compteurs vérifiés |
+| 2026-12-20 | `feat/dora` — script de calcul des métriques | Dev 2 | Dev 1 | Approuvé, aucune valeur estimée |
+| 2026-12-23 | `test/e2e-sprint-3` — programmation → rapport → étudiant | Dev 1 | SM | Approuvé après sélection explicite du dossier |
+| 2026-12-23 | `ci/deploy` — job de déploiement et note de reconstruction | Dev 2 | Dev 3 | Approuvé, secrets absents gérés sans échec |
 
 ## Règles de revue
 

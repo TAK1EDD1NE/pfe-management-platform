@@ -23,6 +23,6 @@ l'exécution plutôt que transformés par le bundler.
 ## Conséquences
 
 - L'initialisation fonctionne en développement comme en build de production.
-- L'image Docker copie explicitement `node_modules/@electric-sql` dans l'étape finale
-  pour que le paquet reste disponible.
+- L'image Docker conserve `node_modules` dans l'étape finale pour que le paquet reste
+  disponible à l'exécution.
 - En production, `DATABASE_URL` est défini : PGlite n'est jamais instancié.

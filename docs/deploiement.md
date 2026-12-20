@@ -60,8 +60,9 @@ docker run --rm -p 3000:3000 \
   -e SESSION_SECRET='...' pfe-estin
 ```
 
-Le `Dockerfile` comporte trois étapes : `builder` (build Next.js en mode standalone),
-`migrator` (migrations Drizzle) et `runner` (image finale non-root, sans code source).
+Le `Dockerfile` comporte trois étapes : `builder` (build Next.js), `migrator`
+(migrations Drizzle) et `runner` (image finale non-root, sans code source mais avec
+les dépendances d'exécution).
 
 ## 3. Base de données locale sans Docker
 
