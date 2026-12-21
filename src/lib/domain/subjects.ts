@@ -56,6 +56,9 @@ export type DomainErrorCode =
   | "NO_SEATS"
   | "APPLICATION_NOT_PENDING"
   | "INVALID_FILE"
+  | "INVALID_SLOT"
+  | "INVALID_JURY"
+  | "CONFLICT"
   | "NOT_FOUND";
 
 export class DomainError extends Error {

@@ -490,6 +490,7 @@ const teacherUser = alias(users, "teacher_user");
 const studentUser = alias(users, "student_user");
 
 export type AssignmentFilters = {
+  assignmentId?: string;
   formationId?: string;
   specialityId?: string;
   groupId?: string;
@@ -501,6 +502,9 @@ export type AssignmentFilters = {
 
 export type AssignmentRow = {
   id: string;
+  subjectId: string;
+  studentId: string;
+  teacherId: string;
   status: AssignmentStatus;
   assignedAt: Date;
   validatedAt: Date | null;
@@ -520,6 +524,7 @@ export async function listAssignments(
   filter: AssignmentFilters = {},
 ): Promise<AssignmentRow[]> {
   const conditions = [];
+  if (filter.assignmentId) conditions.push(eq(assignments.id, filter.assignmentId));
   if (filter.formationId) conditions.push(eq(studentProfiles.formationId, filter.formationId));
   if (filter.specialityId) {
     conditions.push(eq(studentProfiles.specialityId, filter.specialityId));
@@ -542,6 +547,9 @@ export async function listAssignments(
   return db
     .select({
       id: assignments.id,
+      subjectId: assignments.subjectId,
+      studentId: assignments.studentId,
+      teacherId: subjects.teacherId,
       status: assignments.status,
       assignedAt: assignments.assignedAt,
       validatedAt: assignments.validatedAt,
