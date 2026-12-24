@@ -43,7 +43,7 @@ export default async function TeacherDossierPage({
 
       <PageHeader
         title={`${dossier.studentLastName} ${dossier.studentFirstName}`}
-        description={`${dossier.specialityName} · ${dossier.groupName} · ${dossier.subjectTitle}`}
+        description={`${dossier.cohortCode} · ${dossier.groupName} · ${dossier.subjectTitle}`}
       />
 
       {flash.ok === "document" ? (

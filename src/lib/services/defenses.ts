@@ -1,20 +1,12 @@
 import { and, count, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "@/lib/db";
 import {
   assignments,
   defenseReports,
   defenses,
   documents,
-  formations,
-  groups,
   juryMembers,
-  rooms,
-  specialities,
-  studentProfiles,
   subjects,
-  teacherProfiles,
-  users,
   type DefenseStatus,
   type JuryRole,
 } from "@/lib/db/schema";
@@ -35,9 +27,18 @@ import { writeAudit } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
 import { getStorage } from "@/lib/storage";
 import { listDossiers } from "./documents";
-
-const studentUser = alias(users, "defense_student");
-const teacherUser = alias(users, "defense_teacher");
+import {
+  getRoom,
+  listActiveRooms as fetchActiveRooms,
+  listDepartments,
+  listRooms,
+  listStudents,
+  listTeachers,
+  loadDirectory,
+  studentsByIds,
+  teacherNames,
+  type Room,
+} from "./reference";
 
 export type JuryMemberRow = {
   teacherId: string;
@@ -66,8 +67,8 @@ export type DefenseRow = {
   teacherId: string;
   teacherFirstName: string;
   teacherLastName: string;
-  formationName: string;
-  specialityName: string;
+  departmentName: string;
+  cohortCode: string;
   groupName: string;
   jury: JuryMemberRow[];
   hasReport: boolean;
@@ -75,9 +76,15 @@ export type DefenseRow = {
   reportGrade: string | null;
 };
 
+type DefenseBaseRow = Omit<
+  DefenseRow,
+  "jury" | "hasReport" | "reportDecision" | "reportGrade"
+>;
+
 async function attachJury(
   db: Database,
-  rows: Omit<DefenseRow, "jury" | "hasReport" | "reportDecision" | "reportGrade">[],
+  rows: DefenseBaseRow[],
+  directory: Awaited<ReturnType<typeof loadDirectory>>,
 ): Promise<DefenseRow[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
@@ -88,11 +95,8 @@ async function attachJury(
         defenseId: juryMembers.defenseId,
         teacherId: juryMembers.teacherId,
         role: juryMembers.role,
-        firstName: users.firstName,
-        lastName: users.lastName,
       })
       .from(juryMembers)
-      .innerJoin(users, eq(users.id, juryMembers.teacherId))
       .where(inArray(juryMembers.defenseId, ids)),
     db
       .select({
@@ -106,11 +110,12 @@ async function attachJury(
 
   const juryByDefense = new Map<string, JuryMemberRow[]>();
   for (const member of juryRows) {
+    const names = teacherNames(directory, member.teacherId);
     const list = juryByDefense.get(member.defenseId) ?? [];
     list.push({
       teacherId: member.teacherId,
-      firstName: member.firstName,
-      lastName: member.lastName,
+      firstName: names.teacherFirstName,
+      lastName: names.teacherLastName,
       role: member.role,
     });
     juryByDefense.set(member.defenseId, list);
@@ -152,7 +157,7 @@ export async function listDefenses(
   if (filter.teacherId) {
     conditions.push(
       or(
-        eq(teacherUser.id, filter.teacherId),
+        eq(subjects.teacherId, filter.teacherId),
         inArray(
           defenses.id,
           db
@@ -165,12 +170,26 @@ export async function listDefenses(
   }
   if (filter.q) {
     const pattern = `%${filter.q}%`;
+    const lower = filter.q.toLowerCase();
+    const [matchingStudents, rooms] = await Promise.all([
+      listStudents({ q: filter.q }).catch(() => []),
+      listRooms(),
+    ]);
+    const matchingRoomIds = rooms
+      .filter((room) => room.label.toLowerCase().includes(lower))
+      .map((room) => room.id);
     conditions.push(
       or(
-        ilike(studentUser.firstName, pattern),
-        ilike(studentUser.lastName, pattern),
         ilike(subjects.title, pattern),
-        ilike(rooms.name, pattern),
+        matchingStudents.length > 0
+          ? inArray(
+              assignments.studentId,
+              matchingStudents.map((student) => student.id),
+            )
+          : undefined,
+        matchingRoomIds.length > 0
+          ? inArray(defenses.roomId, matchingRoomIds)
+          : undefined,
       )!,
     );
   }
@@ -183,37 +202,56 @@ export async function listDefenses(
       endTime: defenses.endTime,
       status: defenses.status,
       notes: defenses.notes,
-      roomId: rooms.id,
-      roomName: rooms.name,
-      roomCapacity: rooms.capacity,
+      roomId: defenses.roomId,
       assignmentId: assignments.id,
       studentId: assignments.studentId,
-      studentFirstName: studentUser.firstName,
-      studentLastName: studentUser.lastName,
-      studentNumber: studentProfiles.studentNumber,
       subjectId: subjects.id,
       subjectTitle: subjects.title,
       teacherId: subjects.teacherId,
-      teacherFirstName: teacherUser.firstName,
-      teacherLastName: teacherUser.lastName,
-      formationName: formations.name,
-      specialityName: specialities.name,
-      groupName: groups.name,
     })
     .from(defenses)
     .innerJoin(assignments, eq(assignments.id, defenses.assignmentId))
     .innerJoin(subjects, eq(subjects.id, assignments.subjectId))
-    .innerJoin(studentUser, eq(studentUser.id, assignments.studentId))
-    .innerJoin(studentProfiles, eq(studentProfiles.userId, assignments.studentId))
-    .innerJoin(formations, eq(formations.id, studentProfiles.formationId))
-    .innerJoin(specialities, eq(specialities.id, studentProfiles.specialityId))
-    .innerJoin(groups, eq(groups.id, studentProfiles.groupId))
-    .innerJoin(teacherUser, eq(teacherUser.id, subjects.teacherId))
-    .innerJoin(rooms, eq(rooms.id, defenses.roomId))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(defenses.date), defenses.startTime);
 
-  return attachJury(db, rows);
+  if (rows.length === 0) return [];
+  const [directory, students, rooms] = await Promise.all([
+    loadDirectory(),
+    studentsByIds(rows.map((row) => row.studentId)),
+    listRooms(),
+  ]);
+  const roomById = new Map(rooms.map((room) => [room.id, room]));
+
+  const base: DefenseBaseRow[] = rows.map((row) => {
+    const student = students.get(row.studentId);
+    const room = roomById.get(row.roomId);
+    const teacher = teacherNames(directory, row.teacherId);
+    return {
+      ...row,
+      studentFirstName: student?.firstName ?? "Étudiant",
+      studentLastName: student?.lastName ?? row.studentId,
+      studentNumber: student?.registrationNumber ?? "—",
+      teacherFirstName: teacher.teacherFirstName,
+      teacherLastName: teacher.teacherLastName,
+      departmentName:
+        (student ? directory.departments.get(student.departmentId)?.name : undefined) ??
+        student?.departmentId ??
+        "—",
+      cohortCode:
+        (student ? directory.cohorts.get(student.cohortId)?.code : undefined) ??
+        student?.cohortId ??
+        "—",
+      groupName:
+        (student ? directory.groups.get(student.groupId)?.label : undefined) ??
+        student?.groupId ??
+        "—",
+      roomName: room?.label ?? row.roomId,
+      roomCapacity: room?.capacity ?? 0,
+    };
+  });
+
+  return attachJury(db, base, directory);
 }
 
 export async function getDefense(db: Database, id: string): Promise<DefenseRow | null> {
@@ -232,33 +270,33 @@ export async function eligibleAssignments(db: Database) {
   return dossiers.filter((dossier) => !taken.has(dossier.id));
 }
 
-export async function juryCandidates(db: Database, supervisorId: string) {
-  return db
-    .select({
-      id: users.id,
-      firstName: users.firstName,
-      lastName: users.lastName,
-      department: teacherProfiles.department,
-    })
-    .from(users)
-    .innerJoin(teacherProfiles, eq(teacherProfiles.userId, users.id))
-    .where(
-      and(
-        eq(users.role, "TEACHER"),
-        eq(users.active, true),
-        eq(teacherProfiles.canBeJury, true),
-        ne(users.id, supervisorId),
-      ),
-    )
-    .orderBy(users.lastName);
+export async function juryCandidates(supervisorId: string) {
+  const [teachers, departments] = await Promise.all([
+    listTeachers(),
+    listDepartments(),
+  ]);
+  const departmentById = new Map(
+    departments.map((department) => [department.id, department]),
+  );
+  return teachers
+    .filter((teacher) => teacher.active && teacher.id !== supervisorId)
+    .map((teacher) => ({
+      id: teacher.id,
+      firstName: teacher.firstName,
+      lastName: teacher.lastName,
+      department:
+        departmentById.get(teacher.departmentId)?.name ?? teacher.departmentId,
+    }))
+    .sort((a, b) => a.lastName.localeCompare(b.lastName));
 }
 
-export async function activeRooms(db: Database) {
-  return db
-    .select()
-    .from(rooms)
-    .where(eq(rooms.active, true))
-    .orderBy(rooms.name);
+export async function activeRooms(): Promise<
+  Array<Pick<Room, "id" | "capacity"> & { name: string }>
+> {
+  const rooms = await fetchActiveRooms();
+  return rooms
+    .map((room) => ({ id: room.id, name: room.label, capacity: room.capacity }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function scheduleDefense(
@@ -301,27 +339,17 @@ export async function scheduleDefense(
     );
   }
 
-  const roomRows = await db
-    .select()
-    .from(rooms)
-    .where(eq(rooms.id, input.roomId))
-    .limit(1);
-  if (!roomRows[0] || !roomRows[0].active) {
+  const room = await getRoom(input.roomId);
+  if (!room || !room.active) {
     throw new DomainError("NOT_FOUND", "Salle introuvable ou inactive");
   }
 
-  const eligible = await db
-    .select({ id: users.id, canBeJury: teacherProfiles.canBeJury })
-    .from(users)
-    .innerJoin(teacherProfiles, eq(teacherProfiles.userId, users.id))
-    .where(and(inArray(users.id, input.juryIds), eq(users.role, "TEACHER")));
-  if (
-    eligible.length !== input.juryIds.length ||
-    eligible.some((teacher) => !teacher.canBeJury)
-  ) {
+  const teachers = await listTeachers();
+  const teacherIds = new Set(teachers.filter((teacher) => teacher.active).map((teacher) => teacher.id));
+  if (input.juryIds.some((id) => !teacherIds.has(id))) {
     throw new DomainError(
       "INVALID_JURY",
-      "Un membre du jury n'est pas autorisé à participer aux jurys",
+      "Un membre du jury n'est pas un enseignant actif du référentiel",
     );
   }
 
@@ -416,7 +444,7 @@ export async function scheduleDefense(
       },
     });
 
-    const body = `Soutenance le ${input.date} de ${input.startTime} à ${input.endTime}, salle ${roomRows[0].name}.`;
+    const body = `Soutenance le ${input.date} de ${input.startTime} à ${input.endTime}, salle ${room.label}.`;
     await notify(tx, {
       userId: row.assignment.studentId,
       type: "DEFENSE_SCHEDULED",
@@ -653,14 +681,26 @@ export async function getDefenseReport(db: Database, defenseId: string) {
       observations: defenseReports.observations,
       submittedAt: defenseReports.submittedAt,
       documentId: defenseReports.documentId,
-      authorFirstName: users.firstName,
-      authorLastName: users.lastName,
+      authorId: defenseReports.authorId,
       filename: documents.filename,
     })
     .from(defenseReports)
-    .innerJoin(users, eq(users.id, defenseReports.authorId))
     .innerJoin(documents, eq(documents.id, defenseReports.documentId))
     .where(eq(defenseReports.defenseId, defenseId))
     .limit(1);
-  return rows[0] ?? null;
+  const report = rows[0];
+  if (!report) return null;
+  const directory = await loadDirectory();
+  const author = teacherNames(directory, report.authorId);
+  return {
+    id: report.id,
+    decision: report.decision,
+    grade: report.grade,
+    observations: report.observations,
+    submittedAt: report.submittedAt,
+    documentId: report.documentId,
+    filename: report.filename,
+    authorFirstName: author.teacherFirstName,
+    authorLastName: author.teacherLastName,
+  };
 }

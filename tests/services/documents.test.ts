@@ -1,20 +1,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createInMemoryDb } from "@/lib/db";
-import {
-  assignments,
-  documents,
-  formations,
-  groups,
-  specialities,
-  studentProfiles,
-  subjects,
-  teacherProfiles,
-  users,
-} from "@/lib/db/schema";
+import { assignments, documents, subjects } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth/guards";
 import {
   getDocumentForDownload,
@@ -23,6 +13,11 @@ import {
   uploadDocument,
 } from "@/lib/services/documents";
 import { getStorage, resetStorageCache } from "@/lib/storage";
+import { installCoreDataMock } from "../helpers/core-data";
+
+beforeAll(() => {
+  installCoreDataMock();
+});
 
 const created: Array<{ pglite: { close: () => Promise<void> } }> = [];
 const uploadRoot = mkdtempSync(path.join(tmpdir(), "pfe-docs-"));
@@ -40,102 +35,24 @@ beforeEach(() => {
 const YEAR = "2026-2027";
 const PDF = new TextEncoder().encode("%PDF-1.4\n% demo\n");
 
-function sessionOf(user: {
-  id: string;
-  role: "ADMIN" | "TEACHER" | "STUDENT";
-  firstName: string;
-  lastName: string;
-  email: string;
-}): SessionUser {
-  return {
-    userId: user.id,
-    role: user.role,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    email: user.email,
-  };
+function account(userId: string, role: "ADMIN" | "TEACHER" | "STUDENT"): SessionUser {
+  return { userId, role, firstName: "Compte", lastName: userId, email: `${userId}@estin.dz` };
 }
+
+const ADMIN = account("adm-0001", "ADMIN");
+const TEACHER = account("ens-0010", "TEACHER");
+const OTHER_TEACHER = account("ens-0015", "TEACHER");
+const STUDENT = account("etu-0083", "STUDENT");
+const OTHER_STUDENT = account("etu-0084", "STUDENT");
 
 async function fixture() {
   const { db, pglite } = await createInMemoryDb();
   created.push({ pglite });
 
-  const [formation] = await db
-    .insert(formations)
-    .values({ code: "SI", name: "Systèmes d'information" })
-    .returning();
-  const [speciality] = await db
-    .insert(specialities)
-    .values({ formationId: formation.id, code: "SI", name: "Systèmes d'information" })
-    .returning();
-  const [group] = await db
-    .insert(groups)
-    .values({ specialityId: speciality.id, name: "SI-1" })
-    .returning();
-
-  const [admin] = await db
-    .insert(users)
-    .values({
-      email: "admin@estin.dz",
-      passwordHash: "x",
-      role: "ADMIN",
-      firstName: "Amina",
-      lastName: "Cherif",
-    })
-    .returning();
-  const [teacher] = await db
-    .insert(users)
-    .values({
-      email: "prof@estin.dz",
-      passwordHash: "x",
-      role: "TEACHER",
-      firstName: "Karim",
-      lastName: "Benali",
-    })
-    .returning();
-  const [otherTeacher] = await db
-    .insert(users)
-    .values({
-      email: "autre@estin.dz",
-      passwordHash: "x",
-      role: "TEACHER",
-      firstName: "Nadia",
-      lastName: "Haddad",
-    })
-    .returning();
-  await db.insert(teacherProfiles).values([
-    { userId: teacher.id, department: "Informatique" },
-    { userId: otherTeacher.id, department: "Informatique" },
-  ]);
-
-  const studentRows = [];
-  for (const [index, name] of ["Amine Mansouri", "Sara Bourenane"].entries()) {
-    const [firstName, lastName] = name.split(" ");
-    const [row] = await db
-      .insert(users)
-      .values({
-        email: `etu${index}@estin.dz`,
-        passwordHash: "x",
-        role: "STUDENT",
-        firstName,
-        lastName,
-      })
-      .returning();
-    await db.insert(studentProfiles).values({
-      userId: row.id,
-      studentNumber: `2026000${index + 1}`,
-      formationId: formation.id,
-      specialityId: speciality.id,
-      groupId: group.id,
-      academicYear: YEAR,
-    });
-    studentRows.push(row);
-  }
-
   const [subject] = await db
     .insert(subjects)
     .values({
-      teacherId: teacher.id,
+      teacherId: TEACHER.userId,
       title: "Sujet de démonstration",
       description: "Description détaillée du sujet de démonstration.",
       problem: "Problématique du sujet de démonstration.",
@@ -153,8 +70,8 @@ async function fixture() {
     .insert(assignments)
     .values({
       subjectId: subject.id,
-      studentId: studentRows[0].id,
-      teacherId: teacher.id,
+      studentId: STUDENT.userId,
+      teacherId: TEACHER.userId,
       status: "VALIDATED",
       validatedAt: new Date(),
     })
@@ -164,11 +81,11 @@ async function fixture() {
     db,
     assignment,
     subject,
-    admin: sessionOf(admin),
-    teacher: sessionOf(teacher),
-    otherTeacher: sessionOf(otherTeacher),
-    student: sessionOf(studentRows[0]),
-    otherStudent: sessionOf(studentRows[1]),
+    admin: ADMIN,
+    teacher: TEACHER,
+    otherTeacher: OTHER_TEACHER,
+    student: STUDENT,
+    otherStudent: OTHER_STUDENT,
   };
 }
 

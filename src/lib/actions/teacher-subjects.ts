@@ -29,7 +29,7 @@ function parseForm(formData: FormData) {
 
 export async function saveSubjectAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "TEACHER") redirect(HOME_BY_ROLE[actor.role]);
 
   const rawId = formData.get("id");
@@ -79,7 +79,7 @@ export async function saveSubjectAction(formData: FormData): Promise<void> {
 
 export async function submitSubjectAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "TEACHER") redirect(HOME_BY_ROLE[actor.role]);
 
   const subjectId = String(formData.get("subjectId") ?? "");

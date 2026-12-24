@@ -1,18 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { login, logout } from "./helpers";
 
 const PDF = Buffer.from("%PDF-1.4\n% document de test E2E\n");
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByLabel("Adresse email institutionnelle").fill(email);
-  await page.getByLabel("Mot de passe").fill(password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-}
-
-async function logout(page: Page) {
-  await page.getByRole("button", { name: "Déconnexion" }).click();
-  await expect(page).toHaveURL(/\/login$/);
-}
 
 async function uploadPdf(page: Page, form: ReturnType<Page["locator"]>) {
   await form.locator('input[type="file"]').setInputFiles({
@@ -24,13 +13,15 @@ async function uploadPdf(page: Page, form: ReturnType<Page["locator"]>) {
 }
 
 test("documents complete the dossier and become downloadable", async ({ page }) => {
-  await login(page, "y.bouzid@estin.dz", "Prof123!");
+  // etu-0001 (Idir Boukhalfa) a une affectation sur le sujet de fraude d'ens-0018 ;
+  // son dossier ne contient que l'autorisation (jeu de démonstration).
+  await login(page, "ens-0018@estin.dz");
   await expect(page).toHaveURL(/\/enseignant$/);
 
   await page.goto("/enseignant/etudiants");
   await page
     .locator("tr")
-    .filter({ hasText: "Bensalem" })
+    .filter({ hasText: "Boukhalfa" })
     .getByRole("link", { name: "Dossier" })
     .click();
   await expect(page).toHaveURL(/\/enseignant\/etudiants\/[0-9a-f-]+$/);
@@ -41,7 +32,7 @@ test("documents complete the dossier and become downloadable", async ({ page }) 
 
   await logout(page);
 
-  await login(page, "ilyes.bensalem@estin.dz", "Etudiant123!");
+  await login(page, "etu-0001@estin.dz");
   await expect(page).toHaveURL(/\/etudiant$/);
   await page.goto("/etudiant/projet");
   await expect(page.getByText("Dossier incomplet")).toBeVisible();
@@ -66,10 +57,10 @@ test("documents complete the dossier and become downloadable", async ({ page }) 
 
   await logout(page);
 
-  await login(page, "admin@estin.dz", "Admin123!");
+  await login(page, "adm-0001@estin.dz");
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/dossiers");
   await expect(
-    page.locator("tr").filter({ hasText: "Bensalem" }).getByText("Complet").first(),
+    page.locator("tr").filter({ hasText: "Boukhalfa" }).getByText("Complet").first(),
   ).toBeVisible();
 });

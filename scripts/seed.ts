@@ -7,35 +7,105 @@ import {
   applications,
   assignments,
   auditLogs,
-  defenses,
   defenseReports,
+  defenses,
   documents,
-  formations as formationsTable,
-  groups as groupsTable,
   juryMembers,
   notifications,
-  rooms as roomsTable,
-  specialities as specialitiesTable,
-  studentProfiles,
   subjects as subjectsTable,
-  teacherProfiles,
-  users,
 } from "../src/lib/db/schema";
-import {
-  YEAR,
-  formations,
-  groups,
-  rooms,
-  seedSubjects,
-  specialities,
-  students,
-  teachers,
-} from "../src/lib/db/seed-data";
-import { hashPassword } from "../src/lib/auth/password";
+import { YEAR, seedSubjects } from "../src/lib/db/seed-data";
+import { ADMIN_RECIPIENT } from "../src/lib/notifications";
 
-const ADMIN_PASSWORD = "Admin123!";
-const TEACHER_PASSWORD = "Prof123!";
-const STUDENT_PASSWORD = "Etudiant123!";
+// Données de démonstration du module PFE uniquement (fictives, loi 18-07).
+// Les étudiants, enseignants, salles et promotions sont ceux du référentiel du socle ESTIN
+// (P2, jeu de données `platform/core-data/data`), lus via /api/v1/core-data/… : on ne stocke
+// ici que leurs identifiants (`etu-0083`, `ens-0010`, `sal-d002`…).
+
+/** Étudiants du référentiel P2 utilisés par le jeu de démonstration. */
+export const DEMO_STUDENTS = {
+  idir: "etu-0001",
+  karim: "etu-0083",
+  sofiane: "etu-0084",
+  imane: "etu-0086",
+  nassim: "etu-0088",
+  lina: "etu-0089",
+  rayan: "etu-0090",
+  thiziri: "etu-0091",
+} as const;
+
+export const DEMO_TEACHERS = {
+  lounis: "ens-0010",
+  saidi: "ens-0009",
+  boukhalfa: "ens-0018",
+} as const;
+
+const applicationPlan: Array<{
+  studentId: string;
+  title: string;
+  status: "PENDING" | "ACCEPTED" | "REFUSED";
+  motivation: string;
+  note?: string;
+  decided?: boolean;
+  validated?: boolean;
+}> = [
+  {
+    studentId: DEMO_STUDENTS.sofiane,
+    title: "Prédiction du trafic urbain par apprentissage automatique",
+    status: "PENDING",
+    motivation:
+      "Je m'intéresse aux séries temporelles et j'ai déjà travaillé sur des données de capteurs.",
+  },
+  {
+    studentId: DEMO_STUDENTS.imane,
+    title: "Détection de fraude bancaire en temps réel",
+    status: "PENDING",
+    motivation: "Je souhaite approfondir la détection d'anomalies.",
+  },
+  {
+    studentId: DEMO_STUDENTS.nassim,
+    title: "Système de recommandation de parcours universitaires",
+    status: "PENDING",
+    motivation: "Le sujet touche à l'orientation, un problème que je connais bien.",
+  },
+  {
+    studentId: DEMO_STUDENTS.lina,
+    title: "Prédiction du trafic urbain par apprentissage automatique",
+    status: "REFUSED",
+    motivation: "Je souhaite découvrir le machine learning.",
+    note: "Profil déjà orienté vers un autre sujet.",
+    decided: true,
+  },
+  {
+    studentId: DEMO_STUDENTS.rayan,
+    title: "Assistant vocal pour personnes malvoyantes",
+    status: "PENDING",
+    motivation: "Intérêt pour l'accessibilité et le développement mobile.",
+  },
+  {
+    studentId: DEMO_STUDENTS.thiziri,
+    title: "Plateforme de télémédecine pour les zones rurales",
+    status: "REFUSED",
+    motivation: "Je veux travailler sur une application utile.",
+    note: "Capacité atteinte pour ce sujet.",
+    decided: true,
+  },
+  {
+    studentId: DEMO_STUDENTS.karim,
+    title: "Plateforme de télémédecine pour les zones rurales",
+    status: "ACCEPTED",
+    motivation: "Expérience en développement web et intérêt pour la santé numérique.",
+    decided: true,
+    validated: true,
+  },
+  {
+    studentId: DEMO_STUDENTS.idir,
+    title: "Détection de fraude bancaire en temps réel",
+    status: "ACCEPTED",
+    motivation: "J'ai suivi le module de streaming et je maîtrise Kafka.",
+    decided: true,
+  },
+];
 
 async function main() {
   const db = await getDb();
@@ -44,228 +114,52 @@ async function main() {
     truncate table
       ${defenseReports}, ${juryMembers}, ${defenses}, ${documents},
       ${assignments}, ${applications}, ${subjectsTable}, ${notifications},
-      ${auditLogs}, ${studentProfiles}, ${teacherProfiles}, ${users},
-      ${groupsTable}, ${specialitiesTable}, ${formationsTable}, ${roomsTable}
+      ${auditLogs}
     restart identity cascade
   `);
-
-  const formationRows = await db
-    .insert(formationsTable)
-    .values(formations)
-    .returning();
-  const formationByCode = new Map(
-    formationRows.map((row) => [row.code, row.id]),
-  );
-
-  const specialityRows = await db
-    .insert(specialitiesTable)
-    .values(
-      specialities.map((entry) => ({
-        formationId: formationByCode.get(entry.formation)!,
-        code: entry.code,
-        name: entry.name,
-      })),
-    )
-    .returning();
-  const specialityByCode = new Map(
-    specialityRows.map((row) => [row.code, row.id]),
-  );
-
-  const groupRows = await db
-    .insert(groupsTable)
-    .values(
-      groups.map((entry) => ({
-        specialityId: specialityByCode.get(entry.speciality)!,
-        name: entry.name,
-      })),
-    )
-    .returning();
-  const groupByName = new Map(groupRows.map((row) => [row.name, row.id]));
-
-  await db.insert(roomsTable).values(rooms);
-
-  const adminPassword = await hashPassword(ADMIN_PASSWORD);
-  const teacherPassword = await hashPassword(TEACHER_PASSWORD);
-  const studentPassword = await hashPassword(STUDENT_PASSWORD);
-
-  const [admin] = await db
-    .insert(users)
-    .values({
-      email: "admin@estin.dz",
-      passwordHash: adminPassword,
-      role: "ADMIN",
-      firstName: "Amina",
-      lastName: "Cherif",
-    })
-    .returning();
-
-  const teacherRows = await db
-    .insert(users)
-    .values(
-      teachers.map((teacher) => ({
-        email: teacher.email,
-        passwordHash: teacherPassword,
-        role: "TEACHER" as const,
-        firstName: teacher.firstName,
-        lastName: teacher.lastName,
-      })),
-    )
-    .returning();
-  const teacherByEmail = new Map(teacherRows.map((row) => [row.email, row]));
-
-  await db.insert(teacherProfiles).values(
-    teachers.map((teacher) => ({
-      userId: teacherByEmail.get(teacher.email)!.id,
-      department: teacher.department,
-    })),
-  );
-
-  const studentRows = await db
-    .insert(users)
-    .values(
-      students.map((student) => ({
-        email: student.email,
-        passwordHash: studentPassword,
-        role: "STUDENT" as const,
-        firstName: student.firstName,
-        lastName: student.lastName,
-      })),
-    )
-    .returning();
-  const studentByEmail = new Map(studentRows.map((row) => [row.email, row]));
-
-  await db.insert(studentProfiles).values(
-    students.map((student) => {
-      const speciality = specialities.find((entry) => entry.code === student.speciality)!;
-      return {
-        userId: studentByEmail.get(student.email)!.id,
-        studentNumber: student.studentNumber,
-        formationId: formationByCode.get(speciality.formation)!,
-        specialityId: specialityByCode.get(speciality.code)!,
-        groupId: groupByName.get(student.group)!,
-        academicYear: YEAR,
-      };
-    }),
-  );
 
   const subjectRows = await db
     .insert(subjectsTable)
     .values(
-      seedSubjects.map((subject) => {
-        const teacher = teacherByEmail.get(subject.teacherEmail)!;
-        return {
-          teacherId: teacher.id,
-          title: subject.title,
-          description: subject.description,
-          problem: subject.problem,
-          objectives: subject.objectives,
-          technologies: subject.technologies,
-          skills: subject.skills,
-          conditions: subject.conditions ?? null,
-          capacity: subject.capacity,
-          status: subject.status,
-          adminComment: subject.adminComment ?? null,
-          academicYear: YEAR,
-          submittedAt:
-            subject.status === "DRAFT" ? null : new Date(subject.createdAt),
-          publishedAt:
-            subject.status === "APPROVED" ? new Date(subject.createdAt) : null,
-          closedAt:
-            subject.status === "CLOSED" ? new Date(subject.createdAt) : null,
-          createdAt: new Date(subject.createdAt),
-          updatedAt: new Date(subject.createdAt),
-        };
-      }),
+      seedSubjects.map((subject) => ({
+        teacherId: subject.teacherId,
+        title: subject.title,
+        description: subject.description,
+        problem: subject.problem,
+        objectives: subject.objectives,
+        technologies: subject.technologies,
+        skills: subject.skills,
+        conditions: subject.conditions ?? null,
+        capacity: subject.capacity,
+        status: subject.status,
+        adminComment: subject.adminComment ?? null,
+        academicYear: YEAR,
+        submittedAt:
+          subject.status === "DRAFT" ? null : new Date(subject.createdAt),
+        publishedAt:
+          subject.status === "APPROVED" ? new Date(subject.createdAt) : null,
+        closedAt:
+          subject.status === "CLOSED" ? new Date(subject.createdAt) : null,
+        createdAt: new Date(subject.createdAt),
+        updatedAt: new Date(subject.createdAt),
+      })),
     )
     .returning();
   const subjectByTitle = new Map(subjectRows.map((row) => [row.title, row]));
 
   const pick = (title: string) => subjectByTitle.get(title)!;
-
-  const applicationPlan: Array<{
-    email: string;
-    title: string;
-    status: "PENDING" | "ACCEPTED" | "REFUSED";
-    motivation: string;
-    note?: string;
-    decided?: boolean;
-  }> = [
-    {
-      email: "amine.mansouri@estin.dz",
-      title: "Prédiction du trafic urbain par apprentissage automatique",
-      status: "PENDING",
-      motivation:
-        "Je m'intéresse aux séries temporelles et j'ai déjà travaillé sur des données de capteurs.",
-    },
-    {
-      email: "sara.bourenane@estin.dz",
-      title: "Prédiction du trafic urbain par apprentissage automatique",
-      status: "PENDING",
-      motivation: "Projet lié à ma ville et à mes compétences en Python.",
-    },
-    {
-      email: "mohamed.zerrouki@estin.dz",
-      title: "Plateforme de télémédecine pour les zones rurales",
-      status: "ACCEPTED",
-      motivation: "Expérience en développement web et intérêt pour la santé numérique.",
-      decided: true,
-    },
-    {
-      email: "yasmine.khelifi@estin.dz",
-      title: "Détection de fraude bancaire en temps réel",
-      status: "PENDING",
-      motivation: "Je souhaite approfondir la détection d'anomalies.",
-    },
-    {
-      email: "ilyes.bensalem@estin.dz",
-      title: "Détection de fraude bancaire en temps réel",
-      status: "ACCEPTED",
-      motivation: "J'ai suivi le module de streaming et je maîtrise Kafka.",
-      decided: true,
-    },
-    {
-      email: "nour.aitahmed@estin.dz",
-      title: "Système de recommandation de parcours universitaires",
-      status: "PENDING",
-      motivation: "Le sujet touche à l'orientation, un problème que je connais bien.",
-    },
-    {
-      email: "anis.belhadj@estin.dz",
-      title: "Prédiction du trafic urbain par apprentissage automatique",
-      status: "REFUSED",
-      motivation: "Je souhaite découvrir le machine learning.",
-      note: "Profil déjà orienté vers un autre sujet.",
-      decided: true,
-    },
-    {
-      email: "meriem.chaoui@estin.dz",
-      title: "Assistant vocal pour personnes malvoyantes",
-      status: "PENDING",
-      motivation: "Intérêt pour l'accessibilité et le développement mobile.",
-    },
-    {
-      email: "walid.djebbar@estin.dz",
-      title: "Plateforme de télémédecine pour les zones rurales",
-      status: "REFUSED",
-      motivation: "Je veux travailler sur une application utile.",
-      note: "Capacité atteinte pour ce sujet.",
-      decided: true,
-    },
-  ];
-
-  const assignmentByEmail = new Map<
+  const assignmentByStudent = new Map<
     string,
     { id: string; subjectId: string; studentId: string; teacherId: string }
   >();
 
   for (const plan of applicationPlan) {
     const subject = pick(plan.title);
-    const student = studentByEmail.get(plan.email)!;
     const [application] = await db
       .insert(applications)
       .values({
         subjectId: subject.id,
-        studentId: student.id,
+        studentId: plan.studentId,
         motivation: plan.motivation,
         status: plan.status,
         decidedAt: plan.decided ? new Date(subject.createdAt) : null,
@@ -279,21 +173,17 @@ async function main() {
         .insert(assignments)
         .values({
           subjectId: subject.id,
-          studentId: student.id,
+          studentId: plan.studentId,
           teacherId: subject.teacherId,
-          status:
-            plan.email === "mohamed.zerrouki@estin.dz" ? "VALIDATED" : "ASSIGNED",
+          status: plan.validated ? "VALIDATED" : "ASSIGNED",
           assignedAt: new Date(subject.createdAt),
-          validatedAt:
-            plan.email === "mohamed.zerrouki@estin.dz"
-              ? new Date(subject.createdAt)
-              : null,
+          validatedAt: plan.validated ? new Date(subject.createdAt) : null,
         })
         .returning({ id: assignments.id });
-      assignmentByEmail.set(plan.email, {
+      assignmentByStudent.set(plan.studentId, {
         id: inserted[0].id,
         subjectId: subject.id,
-        studentId: student.id,
+        studentId: plan.studentId,
         teacherId: subject.teacherId,
       });
     }
@@ -303,7 +193,7 @@ async function main() {
       action: `APPLICATION_${plan.status}`,
       entityType: "application",
       entityId: application.id,
-      summary: { student: plan.email, subject: subject.title },
+      summary: { student: plan.studentId, subject: subject.title },
     });
   }
 
@@ -362,7 +252,7 @@ async function main() {
     });
   }
 
-  const completeDossier = assignmentByEmail.get("mohamed.zerrouki@estin.dz");
+  const completeDossier = assignmentByStudent.get(DEMO_STUDENTS.karim);
   if (completeDossier) {
     await addSampleDocument({
       assignment: completeDossier,
@@ -384,7 +274,7 @@ async function main() {
     });
   }
 
-  const partialDossier = assignmentByEmail.get("ilyes.bensalem@estin.dz");
+  const partialDossier = assignmentByStudent.get(DEMO_STUDENTS.idir);
   if (partialDossier) {
     await addSampleDocument({
       assignment: partialDossier,
@@ -396,14 +286,14 @@ async function main() {
 
   await db.insert(notifications).values([
     {
-      userId: admin.id,
+      userId: ADMIN_RECIPIENT,
       type: "SUBJECT_SUBMITTED",
       title: "Nouveaux sujets à valider",
       body: "Deux enseignants ont soumis de nouveaux sujets de PFE.",
       link: "/admin/sujets?status=SUBMITTED",
     },
     {
-      userId: teacherByEmail.get("k.benali@estin.dz")!.id,
+      userId: DEMO_TEACHERS.lounis,
       type: "APPLICATION_DECIDED",
       title: "Nouvelles candidatures",
       body: "Deux étudiants ont candidaté à votre sujet sur le trafic urbain.",
@@ -412,25 +302,24 @@ async function main() {
   ]);
 
   const counts = {
-    formations: formationRows.length,
-    specialities: specialityRows.length,
-    groups: groupRows.length,
-    rooms: rooms.length,
-    users: 1 + teacherRows.length + studentRows.length,
     subjects: subjectRows.length,
     applications: applicationPlan.length,
     assignments: applicationPlan.filter((plan) => plan.status === "ACCEPTED").length,
+    students: Object.keys(DEMO_STUDENTS).length,
+    teachers: Object.keys(DEMO_TEACHERS).length,
   };
   console.log("Base de démonstration initialisée :", counts);
   console.log(
-    `Comptes : admin@estin.dz / ${ADMIN_PASSWORD} · k.benali@estin.dz / ${TEACHER_PASSWORD} · amine.mansouri@estin.dz / ${STUDENT_PASSWORD}`,
+    "Comptes (realm estin, mot de passe estin-dev) : adm-0001@estin.dz · ens-0010@estin.dz · etu-0083@estin.dz",
+  );
+  console.log(
+    "Référentiel : démarrer l'API P2 (mock de données : `node platform/core-data/mock/server.mjs`, port 4011) puis renseigner CORE_DATA_URL dans .env.local.",
   );
 
   await closeDb();
 }
 
-main().catch(async (error) => {
+main().catch((error) => {
   console.error(error);
-  await closeDb();
-  process.exit(1);
+  process.exitCode = 1;
 });

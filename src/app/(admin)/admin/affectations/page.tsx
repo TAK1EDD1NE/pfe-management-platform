@@ -31,8 +31,8 @@ export default async function AdminAssignmentsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    formationId?: string;
-    specialityId?: string;
+    departmentId?: string;
+    cohortId?: string;
     groupId?: string;
     teacherId?: string;
     status?: string;
@@ -50,21 +50,21 @@ export default async function AdminAssignmentsPage({
   const db = await getDb();
   const [rows, stats, reference] = await Promise.all([
     listAssignments(db, {
-      formationId: params.formationId,
-      specialityId: params.specialityId,
+      departmentId: params.departmentId,
+      cohortId: params.cohortId,
       groupId: params.groupId,
       teacherId: params.teacherId,
       status,
       q: params.q?.trim() || undefined,
     }),
     assignmentStats(db),
-    getReferenceData(db),
+    getReferenceData(),
   ]);
 
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries({
-    formationId: params.formationId,
-    specialityId: params.specialityId,
+    departmentId: params.departmentId,
+    cohortId: params.cohortId,
     groupId: params.groupId,
     teacherId: params.teacherId,
     status,
@@ -135,26 +135,26 @@ export default async function AdminAssignmentsPage({
         className="my-4 grid gap-2 rounded-md border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-6"
       >
         <select
-          name="formationId"
-          defaultValue={params.formationId ?? ""}
+          name="departmentId"
+          defaultValue={params.departmentId ?? ""}
           className="h-8 rounded-lg border border-input bg-white px-2 text-[12px]"
         >
-          <option value="">Toutes formations</option>
-          {reference.formations.map((formation) => (
-            <option key={formation.id} value={formation.id}>
-              {formation.name}
+          <option value="">Tous départements</option>
+          {reference.departments.map((department) => (
+            <option key={department.id} value={department.id}>
+              {department.name}
             </option>
           ))}
         </select>
         <select
-          name="specialityId"
-          defaultValue={params.specialityId ?? ""}
+          name="cohortId"
+          defaultValue={params.cohortId ?? ""}
           className="h-8 rounded-lg border border-input bg-white px-2 text-[12px]"
         >
-          <option value="">Toutes spécialités</option>
-          {reference.specialities.map((speciality) => (
-            <option key={speciality.id} value={speciality.id}>
-              {speciality.name}
+          <option value="">Toutes promotions</option>
+          {reference.cohorts.map((cohort) => (
+            <option key={cohort.id} value={cohort.id}>
+              {cohort.code} — {cohort.label}
             </option>
           ))}
         </select>
@@ -166,7 +166,7 @@ export default async function AdminAssignmentsPage({
           <option value="">Tous groupes</option>
           {reference.groups.map((group) => (
             <option key={group.id} value={group.id}>
-              {group.name}
+              {group.label}
             </option>
           ))}
         </select>
@@ -213,8 +213,8 @@ export default async function AdminAssignmentsPage({
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-4">Étudiant</TableHead>
-                <TableHead>Formation</TableHead>
-                <TableHead>Spécialité</TableHead>
+                <TableHead>Département</TableHead>
+                <TableHead>Promotion</TableHead>
                 <TableHead>Groupe</TableHead>
                 <TableHead>Sujet</TableHead>
                 <TableHead>Encadrant</TableHead>
@@ -243,10 +243,10 @@ export default async function AdminAssignmentsPage({
                       </span>
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
-                      {row.formationName}
+                      {row.departmentName}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
-                      {row.specialityName}
+                      {row.cohortCode}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
                       {row.groupName}

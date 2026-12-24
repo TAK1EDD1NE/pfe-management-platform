@@ -34,8 +34,8 @@ export async function GET(request: NextRequest) {
       : undefined;
 
   const rows = await listAssignments(await getDb(), {
-    formationId: params.get("formationId") ?? undefined,
-    specialityId: params.get("specialityId") ?? undefined,
+    departmentId: params.get("departmentId") ?? undefined,
+    cohortId: params.get("cohortId") ?? undefined,
     groupId: params.get("groupId") ?? undefined,
     teacherId: params.get("teacherId") ?? undefined,
     status,

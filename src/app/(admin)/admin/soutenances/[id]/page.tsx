@@ -85,10 +85,10 @@ export default async function AdminDefenseDetail({
               </div>
               <div>
                 <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-                  Formation
+                  Département
                 </p>
                 <p className="mt-1 text-slate-700">
-                  {defense.formationName} · {defense.specialityName} ·{" "}
+                  {defense.departmentName} · {defense.cohortCode} ·{" "}
                   {defense.groupName}
                 </p>
               </div>

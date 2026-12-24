@@ -30,8 +30,16 @@ services:
       target: runner
     environment:
       DATABASE_URL: postgres://pfe:pfe@db:5432/pfe
-      SESSION_SECRET: ${SESSION_SECRET:-change-me-32-characters-minimum-secret}
       DATABASE_POOL_MAX: "3"
+      # Socle ESTIN : Keycloak (P1) et API du référentiel (P2) lancés sur la machine hôte.
+      IDENTITY_ISSUER_URL: ${IDENTITY_ISSUER_URL:-http://host.docker.internal:8080/realms/estin}
+      IDENTITY_AUDIENCE: estin-api
+      IDENTITY_WEB_CLIENT_ID: estin-shell
+      IDENTITY_WEB_BASE_URL: ${IDENTITY_WEB_BASE_URL:-http://localhost:3000}
+      IDENTITY_SESSION_SECRET: ${IDENTITY_SESSION_SECRET:-change-me-session-secret-32-characters-minimum}
+      CORE_DATA_URL: ${CORE_DATA_URL:-http://host.docker.internal:4011}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "3000:3000"
     depends_on:

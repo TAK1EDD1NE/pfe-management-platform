@@ -20,7 +20,7 @@ function back(request: NextRequest, path: string, params: Record<string, string>
 
 export async function POST(request: NextRequest) {
   const actor = await currentUser();
-  if (!actor) return NextResponse.redirect(new URL("/login", request.url), 303);
+  if (!actor) return NextResponse.redirect(new URL("/connexion", request.url), 303);
 
   const form = await request.formData();
   const rawRedirect = String(form.get("redirectTo") ?? "");

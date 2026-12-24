@@ -2,7 +2,8 @@ import Link from "next/link";
 import { count, desc, eq, ilike, and, or, type SQL } from "drizzle-orm";
 import { Search } from "lucide-react";
 import { getDb } from "@/lib/db";
-import { subjects, users } from "@/lib/db/schema";
+import { subjects } from "@/lib/db/schema";
+import { loadDirectory, teacherNames } from "@/lib/services/reference";
 import { SUBJECT_STATUSES, type SubjectStatus } from "@/lib/domain/subjects";
 import { requirePage } from "@/lib/auth/guards";
 import { PageHeader } from "@/components/app-shell";
@@ -54,7 +55,7 @@ export default async function AdminSubjectsPage({
   }
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const [rows, totalRows, counts] = await Promise.all([
+  const [rawRows, totalRows, counts] = await Promise.all([
     db
       .select({
         id: subjects.id,
@@ -63,11 +64,9 @@ export default async function AdminSubjectsPage({
         capacity: subjects.capacity,
         submittedAt: subjects.submittedAt,
         createdAt: subjects.createdAt,
-        teacherFirstName: users.firstName,
-        teacherLastName: users.lastName,
+        teacherId: subjects.teacherId,
       })
       .from(subjects)
-      .innerJoin(users, eq(users.id, subjects.teacherId))
       .where(where)
       .orderBy(desc(subjects.createdAt))
       .limit(PAGE_SIZE)
@@ -78,6 +77,14 @@ export default async function AdminSubjectsPage({
       .from(subjects)
       .groupBy(subjects.status),
   ]);
+
+  const directory = rawRows.length > 0 ? await loadDirectory() : null;
+  const rows = rawRows.map(({ teacherId, ...row }) => ({
+    ...row,
+    ...(directory
+      ? teacherNames(directory, teacherId)
+      : { teacherFirstName: "Enseignant", teacherLastName: teacherId }),
+  }));
 
   const total = Number(totalRows[0]?.value ?? 0);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

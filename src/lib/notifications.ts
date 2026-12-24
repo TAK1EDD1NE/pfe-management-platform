@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { notifications, users, type NotificationType } from "@/lib/db/schema";
+import { notifications, type NotificationType } from "@/lib/db/schema";
 
 export type NotifyInput = {
   userId: string;
@@ -10,6 +9,7 @@ export type NotifyInput = {
   link?: string;
 };
 
+/** Notification in-app du module (stockée dans la table `notifications` du module PFE). */
 export async function notify(
   db: Database,
   input: NotifyInput,
@@ -23,22 +23,23 @@ export async function notify(
   });
 }
 
+/**
+ * Destinataires « administration » : le socle P1 ne donne pas la liste des comptes
+ * d'administration à un module, la notification est donc adressée au rôle collectif
+ * `administration` (voir docs/socle-estin.md — le service de notifications du noyau P2
+ * pourra porter ce cas quand il sera déployé).
+ */
+export const ADMIN_RECIPIENT = "administration";
+
 export async function notifyAdmins(
   db: Database,
   input: Omit<NotifyInput, "userId">,
 ): Promise<void> {
-  const admins = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.role, "ADMIN"));
-  if (admins.length === 0) return;
-  await db.insert(notifications).values(
-    admins.map((admin) => ({
-      userId: admin.id,
-      type: input.type,
-      title: input.title,
-      body: input.body,
-      link: input.link,
-    })),
-  );
+  await db.insert(notifications).values({
+    userId: ADMIN_RECIPIENT,
+    type: input.type,
+    title: input.title,
+    body: input.body,
+    link: input.link,
+  });
 }

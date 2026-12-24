@@ -123,7 +123,7 @@ export default async function TeacherApplicationsPage({
                       </span>
                     </p>
                     <p className="mt-0.5 text-[12px] text-slate-500">
-                      {row.specialityName} · {row.groupName} · {row.subjectTitle}
+                      {row.cohortCode} · {row.groupName} · {row.subjectTitle}
                     </p>
                   </div>
                   <ApplicationStatusBadge status={row.status} />

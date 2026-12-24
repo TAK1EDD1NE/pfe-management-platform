@@ -1,7 +1,8 @@
-import { asc, count, eq } from "drizzle-orm";
+import { count } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { subjects, teacherProfiles, users } from "@/lib/db/schema";
+import { subjects } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
+import { listDepartments, listTeachers } from "@/lib/services/reference";
 import { PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -19,33 +20,36 @@ export default async function AdminTeachersPage() {
   await requirePage("ADMIN");
   const db = await getDb();
 
-  const rows = await db
-    .select({
-      id: users.id,
-      firstName: users.firstName,
-      lastName: users.lastName,
-      email: users.email,
-      department: teacherProfiles.department,
-      subjectCount: count(subjects.id),
-    })
-    .from(users)
-    .leftJoin(subjects, eq(subjects.teacherId, users.id))
-    .leftJoin(teacherProfiles, eq(teacherProfiles.userId, users.id))
-    .where(eq(users.role, "TEACHER"))
-    .groupBy(
-      users.id,
-      users.firstName,
-      users.lastName,
-      users.email,
-      teacherProfiles.department,
-    )
-    .orderBy(asc(users.lastName));
+  const [teachers, departments, counts] = await Promise.all([
+    listTeachers(),
+    listDepartments(),
+    db
+      .select({ teacherId: subjects.teacherId, value: count() })
+      .from(subjects)
+      .groupBy(subjects.teacherId),
+  ]);
+  const departmentById = new Map(
+    departments.map((department) => [department.id, department.name]),
+  );
+  const countByTeacher = new Map(
+    counts.map((row) => [row.teacherId, Number(row.value)]),
+  );
+  const rows = teachers
+    .map((teacher) => ({
+      id: teacher.id,
+      firstName: teacher.firstName,
+      lastName: teacher.lastName,
+      email: teacher.institutionalEmail,
+      department: departmentById.get(teacher.departmentId) ?? teacher.departmentId,
+      subjectCount: countByTeacher.get(teacher.id) ?? 0,
+    }))
+    .sort((a, b) => a.lastName.localeCompare(b.lastName));
 
   return (
     <div>
       <PageHeader
         title="Enseignants"
-        description="Comptes enseignants disponibles pour l'encadrement et les jurys."
+        description="Enseignants du référentiel ESTIN (P2), disponibles pour l'encadrement et les jurys."
       />
 
       <Card className="gap-0 border-slate-200 shadow-none">
@@ -68,7 +72,7 @@ export default async function AdminTeachersPage() {
                     {row.department}
                   </TableCell>
                   <TableCell className="text-right text-[13px] tabular-nums text-slate-600">
-                    {Number(row.subjectCount)}
+                    {row.subjectCount}
                   </TableCell>
                 </TableRow>
               ))}

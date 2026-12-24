@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { count, desc, eq } from "drizzle-orm";
+import { count, desc } from "drizzle-orm";
 import { getDb } from "@/lib/db";
-import { auditLogs, users } from "@/lib/db/schema";
+import { auditLogs } from "@/lib/db/schema";
+import { resolveActors } from "@/lib/services/reference";
 import { requirePage } from "@/lib/auth/guards";
 import { PageHeader } from "@/components/app-shell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,7 +38,7 @@ export default async function AuditJournalPage({
   const page = Math.max(1, Number(pageParam ?? 1) || 1);
   const db = await getDb();
 
-  const [rows, totalRows] = await Promise.all([
+  const [rawRows, totalRows] = await Promise.all([
     db
       .select({
         id: auditLogs.id,
@@ -45,17 +46,25 @@ export default async function AuditJournalPage({
         entityType: auditLogs.entityType,
         entityId: auditLogs.entityId,
         createdAt: auditLogs.createdAt,
-        firstName: users.firstName,
-        lastName: users.lastName,
-        role: users.role,
+        actorId: auditLogs.actorId,
       })
       .from(auditLogs)
-      .leftJoin(users, eq(users.id, auditLogs.actorId))
       .orderBy(desc(auditLogs.createdAt))
       .limit(PAGE_SIZE)
       .offset((page - 1) * PAGE_SIZE),
     db.select({ value: count() }).from(auditLogs),
   ]);
+
+  const actors = await resolveActors(rawRows.map((row) => row.actorId));
+  const rows = rawRows.map(({ actorId, ...row }) => {
+    const actor = actorId ? actors.get(actorId) : undefined;
+    return {
+      ...row,
+      firstName: actor?.firstName ?? null,
+      lastName: actor?.lastName ?? null,
+      role: actor?.role ?? null,
+    };
+  });
 
   const total = Number(totalRows[0]?.value ?? 0);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

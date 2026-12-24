@@ -16,7 +16,7 @@ import { HOME_BY_ROLE } from "@/lib/navigation";
 
 export async function scheduleDefenseAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "ADMIN") redirect(HOME_BY_ROLE[actor.role]);
 
   const parsed = defenseSchema.safeParse({
@@ -68,7 +68,7 @@ export async function scheduleDefenseAction(formData: FormData): Promise<void> {
 
 export async function cancelDefenseAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "ADMIN") redirect(HOME_BY_ROLE[actor.role]);
 
   const defenseId = String(formData.get("defenseId") ?? "");
@@ -98,7 +98,7 @@ export async function cancelDefenseAction(formData: FormData): Promise<void> {
 
 export async function markHeldAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "ADMIN") redirect(HOME_BY_ROLE[actor.role]);
 
   const defenseId = String(formData.get("defenseId") ?? "");

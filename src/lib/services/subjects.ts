@@ -2,9 +2,9 @@ import { and, count, desc, eq, ilike, inArray, ne, or } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {
   subjects,
-  users,
   type SubjectStatus,
 } from "@/lib/db/schema";
+import { loadDirectory, teacherNames } from "./reference";
 import type { SessionUser } from "@/lib/auth/guards";
 import {
   DomainError,
@@ -296,17 +296,15 @@ export async function listSubjects(
   const rows = await db
     .select({
       id: subjects.id,
+      teacherId: subjects.teacherId,
       title: subjects.title,
       status: subjects.status,
       capacity: subjects.capacity,
       academicYear: subjects.academicYear,
       submittedAt: subjects.submittedAt,
       createdAt: subjects.createdAt,
-      teacherFirstName: users.firstName,
-      teacherLastName: users.lastName,
     })
     .from(subjects)
-    .innerJoin(users, eq(users.id, subjects.teacherId))
     .where(where)
     .orderBy(desc(subjects.createdAt))
     .limit(pageSize)
@@ -317,8 +315,17 @@ export async function listSubjects(
     .from(subjects)
     .where(where);
 
+  const directory = rows.length > 0 ? await loadDirectory() : null;
+
   return {
-    items: rows.map((row) => ({ ...row, applicationCount: 0 })),
+    items: rows.map(({ teacherId, ...row }) => ({
+      ...row,
+      ...(directory ? teacherNames(directory, teacherId) : {
+        teacherFirstName: "Enseignant",
+        teacherLastName: teacherId,
+      }),
+      applicationCount: 0,
+    })),
     total: Number(totalRows[0]?.value ?? 0),
     page,
     pageSize,
@@ -327,17 +334,19 @@ export async function listSubjects(
 
 export async function getSubjectDetail(db: Database, subjectId: string) {
   const rows = await db
-    .select({
-      subject: subjects,
-      teacherFirstName: users.firstName,
-      teacherLastName: users.lastName,
-      teacherEmail: users.email,
-    })
+    .select({ subject: subjects })
     .from(subjects)
-    .innerJoin(users, eq(users.id, subjects.teacherId))
     .where(eq(subjects.id, subjectId))
     .limit(1);
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  const directory = await loadDirectory();
+  const teacher = directory.teachers.get(row.subject.teacherId);
+  return {
+    subject: row.subject,
+    ...teacherNames(directory, row.subject.teacherId),
+    teacherEmail: teacher?.institutionalEmail ?? "",
+  };
 }
 
 export function countByStatus(

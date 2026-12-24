@@ -1,12 +1,19 @@
 import Link from "next/link";
-import { count, desc, eq, inArray } from "drizzle-orm";
+import { desc, inArray } from "drizzle-orm";
 import { ArrowRight, Clock, GraduationCap, Users } from "lucide-react";
 import { getDb } from "@/lib/db";
-import { auditLogs, subjects, users } from "@/lib/db/schema";
+import { auditLogs, subjects } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
 import { countByStatus } from "@/lib/services/subjects";
 import { assignmentStats } from "@/lib/services/applications";
 import { defenseStats, eligibleAssignments } from "@/lib/services/defenses";
+import {
+  listStudents,
+  listTeachers,
+  loadDirectory,
+  resolveActors,
+  teacherNames,
+} from "@/lib/services/reference";
 import { PageHeader } from "@/components/app-shell";
 import { SubjectStatusBadge } from "@/components/subjects/subject-status-badge";
 import {
@@ -24,27 +31,19 @@ export default async function AdminDashboard() {
   await requirePage("ADMIN");
   const db = await getDb();
 
-  const [subjectRows, teacherRows, studentRows, pending, recentAudit, assignStats, defenseCounts, readyToSchedule] =
+  const [subjectRows, teacherList, studentList, pendingRows, auditRows, assignStats, defenseCounts, readyToSchedule] =
     await Promise.all([
       db.select({ status: subjects.status }).from(subjects),
-      db
-        .select({ value: count() })
-        .from(users)
-        .where(eq(users.role, "TEACHER")),
-      db
-        .select({ value: count() })
-        .from(users)
-        .where(eq(users.role, "STUDENT")),
+      listTeachers(),
+      listStudents(),
       db
         .select({
           id: subjects.id,
           title: subjects.title,
           status: subjects.status,
-          teacherFirstName: users.firstName,
-          teacherLastName: users.lastName,
+          teacherId: subjects.teacherId,
         })
         .from(subjects)
-        .innerJoin(users, eq(users.id, subjects.teacherId))
         .where(inArray(subjects.status, ["SUBMITTED", "UNDER_REVIEW"]))
         .orderBy(desc(subjects.submittedAt))
         .limit(5),
@@ -53,17 +52,32 @@ export default async function AdminDashboard() {
           id: auditLogs.id,
           action: auditLogs.action,
           createdAt: auditLogs.createdAt,
-          actorFirstName: users.firstName,
-          actorLastName: users.lastName,
+          actorId: auditLogs.actorId,
         })
         .from(auditLogs)
-        .leftJoin(users, eq(users.id, auditLogs.actorId))
         .orderBy(desc(auditLogs.createdAt))
         .limit(6),
       assignmentStats(db),
       defenseStats(db),
       eligibleAssignments(db),
     ]);
+
+  const directory = await loadDirectory();
+  const pending = pendingRows.map(({ teacherId, ...row }) => ({
+    ...row,
+    ...teacherNames(directory, teacherId),
+  }));
+  const actors = await resolveActors(auditRows.map((row) => row.actorId));
+  const recentAudit = auditRows.map((row) => {
+    const actor = row.actorId ? actors.get(row.actorId) : undefined;
+    return {
+      id: row.id,
+      action: row.action,
+      createdAt: row.createdAt,
+      actorFirstName: actor?.firstName ?? null,
+      actorLastName: actor?.lastName ?? null,
+    };
+  });
 
   const byStatus = countByStatus(subjectRows);
   const pendingCount = byStatus.SUBMITTED + byStatus.UNDER_REVIEW;
@@ -84,13 +98,13 @@ export default async function AdminDashboard() {
     },
     {
       label: "Enseignants",
-      value: Number(teacherRows[0]?.value ?? 0),
-      hint: "Comptes actifs sur la plateforme",
+      value: teacherList.length,
+      hint: "Enseignants actifs du référentiel",
       icon: Users,
     },
     {
       label: "Étudiants",
-      value: Number(studentRows[0]?.value ?? 0),
+      value: studentList.length,
       hint: `${assignStats.assignedStudents} affectés · ${assignStats.unassignedStudents} sans sujet`,
       icon: GraduationCap,
     },

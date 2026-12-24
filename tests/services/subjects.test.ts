@@ -1,13 +1,7 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createInMemoryDb } from "@/lib/db";
-import {
-  auditLogs,
-  notifications,
-  subjects,
-  teacherProfiles,
-  users,
-} from "@/lib/db/schema";
+import { auditLogs, notifications, subjects } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth/guards";
 import {
   createSubject,
@@ -16,7 +10,13 @@ import {
   submitSubject,
   updateSubject,
 } from "@/lib/services/subjects";
+import { ADMIN_RECIPIENT } from "@/lib/notifications";
 import type { SubjectInput } from "@/lib/validation/subject";
+import { installCoreDataMock } from "../helpers/core-data";
+
+beforeAll(() => {
+  installCoreDataMock();
+});
 
 const created: Array<{ pglite: { close: () => Promise<void> } }> = [];
 
@@ -26,67 +26,36 @@ afterAll(async () => {
 
 const YEAR = "2026-2027";
 
-function sessionOf(user: {
-  id: string;
-  role: "ADMIN" | "TEACHER" | "STUDENT";
-  firstName: string;
-  lastName: string;
-  email: string;
-}): SessionUser {
-  return {
-    userId: user.id,
-    role: user.role,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    email: user.email,
-  };
-}
+const ADMIN: SessionUser = {
+  userId: "adm-0001",
+  role: "ADMIN",
+  firstName: "Administration",
+  lastName: "",
+  email: "adm-0001@estin.dz",
+};
+const TEACHER: SessionUser = {
+  userId: "ens-0010",
+  role: "TEACHER",
+  firstName: "Meriem",
+  lastName: "Lounis",
+  email: "meriem.lounis@estin.test",
+};
+const OTHER_TEACHER: SessionUser = {
+  userId: "ens-0015",
+  role: "TEACHER",
+  firstName: "Yacine",
+  lastName: "Brahimi",
+  email: "yacine.brahimi@estin.test",
+};
 
 async function fixture() {
   const { db, pglite } = await createInMemoryDb();
   created.push({ pglite });
-
-  const [admin] = await db
-    .insert(users)
-    .values({
-      email: "admin@estin.dz",
-      passwordHash: "x",
-      role: "ADMIN",
-      firstName: "Amina",
-      lastName: "Cherif",
-    })
-    .returning();
-  const [teacher] = await db
-    .insert(users)
-    .values({
-      email: "prof@estin.dz",
-      passwordHash: "x",
-      role: "TEACHER",
-      firstName: "Karim",
-      lastName: "Benali",
-    })
-    .returning();
-  const [other] = await db
-    .insert(users)
-    .values({
-      email: "autre@estin.dz",
-      passwordHash: "x",
-      role: "TEACHER",
-      firstName: "Nadia",
-      lastName: "Haddad",
-    })
-    .returning();
-
-  await db.insert(teacherProfiles).values([
-    { userId: teacher.id, department: "Informatique" },
-    { userId: other.id, department: "Mathématiques" },
-  ]);
-
   return {
     db,
-    admin: sessionOf(admin),
-    teacher: sessionOf(teacher),
-    other: sessionOf(other),
+    admin: ADMIN,
+    teacher: TEACHER,
+    other: OTHER_TEACHER,
   };
 }
 
@@ -137,7 +106,7 @@ describe("subject services", () => {
   });
 
   it("submits a draft, stamps the date and notifies the administration", async () => {
-    const { db, teacher, admin } = await fixture();
+    const { db, teacher } = await fixture();
     const { id } = await createSubject(db, teacher, input, YEAR);
 
     await submitSubject(db, teacher, id);
@@ -151,7 +120,7 @@ describe("subject services", () => {
       .from(notifications)
       .where(
         and(
-          eq(notifications.userId, admin.userId),
+          eq(notifications.userId, ADMIN_RECIPIENT),
           eq(notifications.type, "SUBJECT_SUBMITTED"),
         ),
       );

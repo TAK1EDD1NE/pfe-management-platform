@@ -41,10 +41,29 @@ jobs:
       - name: Installer Chromium
         run: npx playwright install --with-deps chromium
 
+      # Socle ESTIN (ESTIN-Developers/estin-plateforme) : realm Keycloak « estin » (P1) et
+      # maquette « données » du référentiel (P2). Remplacer la maquette par le service réel
+      # (PostgreSQL + Prisma) le jour où il sera déployé sur une URL stable.
+      - name: Démarrer le socle ESTIN (identité P1 + référentiel P2)
+        run: |
+          git clone --depth 1 https://github.com/ESTIN-Developers/estin-plateforme.git /tmp/estin-plateforme
+          docker compose -f /tmp/estin-plateforme/platform/shell/infra/docker-compose.yml up -d keycloak
+          for i in $(seq 1 40); do
+            if curl -sf http://localhost:8080/realms/estin/.well-known/openid-configuration > /dev/null; then break; fi
+            sleep 3
+          done
+          curl -sf http://localhost:8080/realms/estin/.well-known/openid-configuration > /dev/null
+          nohup node /tmp/estin-plateforme/platform/core-data/mock/server.mjs > /tmp/core-data-mock.log 2>&1 &
+          sleep 2
+          curl -sf -H "Authorization: Bearer dev" http://localhost:4011/api/v1/core-data/departments > /dev/null
+
       - name: Tests de bout en bout
         run: npm run test:e2e
         env:
           CI: "true"
+          IDENTITY_ISSUER_URL: http://localhost:8080/realms/estin
+          IDENTITY_WEB_BASE_URL: http://localhost:3000
+          CORE_DATA_URL: http://localhost:4011
 
       - name: Publier le rapport Playwright
         if: failure()

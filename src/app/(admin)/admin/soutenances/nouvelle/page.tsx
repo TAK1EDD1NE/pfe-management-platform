@@ -28,8 +28,8 @@ export default async function NewDefensePage({
   const db = await getDb();
   const [eligible, rooms, candidates] = await Promise.all([
     eligibleAssignments(db),
-    activeRooms(db),
-    juryCandidates(db, "00000000-0000-0000-0000-000000000000"),
+    activeRooms(),
+    juryCandidates("00000000-0000-0000-0000-000000000000"),
   ]);
 
   return (

@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/auth/guards";
+import { loginErrorMessage } from "@/lib/estin/identity/web/login-errors";
 import { fr } from "@/lib/i18n/fr";
 import { HOME_BY_ROLE } from "@/lib/navigation";
-import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Connexion" };
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ erreur?: string; retour?: string }>;
+}) {
   const user = await currentUser();
   if (user) redirect(HOME_BY_ROLE[user.role]);
+  const { erreur, retour } = await searchParams;
+  const message = loginErrorMessage(erreur);
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
@@ -46,7 +52,8 @@ export default async function LoginPage() {
         </div>
 
         <p className="text-xs text-blue-300">
-          ESTIN — Année universitaire 2026-2027
+          ESTIN — Année universitaire 2026-2027 · Connexion via le socle
+          d&apos;identité ESTIN (Keycloak)
         </p>
       </section>
 
@@ -61,28 +68,64 @@ export default async function LoginPage() {
             Connexion
           </h2>
           <p className="mt-1 mb-6 text-[13px] text-slate-500">
-            Utilisez votre compte institutionnel. Les comptes sont créés par
-            l&apos;administration.
+            Utilisez votre adresse institutionnelle @estin.dz. Le mot de passe
+            est saisi chez le serveur d&apos;identité ESTIN (Keycloak).
           </p>
 
-          <LoginForm />
+          {message ? (
+            <div
+              role="alert"
+              className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-800"
+            >
+              {message}
+            </div>
+          ) : null}
+
+          <form method="post" action="/connexion/demarrer" className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="email"
+                className="text-[13px] font-medium text-slate-700"
+              >
+                Adresse électronique institutionnelle
+              </label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                placeholder="ens-0010@estin.dz"
+                required
+                className="h-9 w-full rounded-lg border border-input bg-white px-2.5 text-[13px]"
+              />
+            </div>
+
+            {retour ? <input type="hidden" name="retour" value={retour} /> : null}
+
+            <button
+              type="submit"
+              className="h-9 w-full rounded-lg bg-blue-800 text-[13px] font-medium text-white hover:bg-blue-900"
+            >
+              Continuer vers la connexion ESTIN
+            </button>
+          </form>
 
           <div className="mt-8 rounded-md border border-dashed border-slate-300 bg-white p-3">
             <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-              Comptes de démonstration
+              Comptes de démonstration (realm estin)
             </p>
             <ul className="mt-2 space-y-1 text-[12px] text-slate-600">
               <li>
                 <span className="font-medium">Administration</span> ·
-                admin@estin.dz / Admin123!
+                adm-0001@estin.dz / estin-dev
               </li>
               <li>
                 <span className="font-medium">Enseignant</span> ·
-                k.benali@estin.dz / Prof123!
+                ens-0010@estin.dz / estin-dev
               </li>
               <li>
                 <span className="font-medium">Étudiant</span> ·
-                amine.mansouri@estin.dz / Etudiant123!
+                etu-0083@estin.dz / estin-dev
               </li>
             </ul>
           </div>

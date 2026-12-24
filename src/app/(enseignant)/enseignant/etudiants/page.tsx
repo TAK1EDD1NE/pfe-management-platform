@@ -24,7 +24,7 @@ export default async function TeacherStudentsPage() {
     <div>
       <PageHeader
         title="Mes étudiants"
-        description="Étudiants affectés à vos sujets, avec leur formation et l'état de l'affectation."
+        description="Étudiants affectés à vos sujets, avec leur département leur promotion et l'état de l'affectation."
       />
 
       <Card className="gap-0 border-slate-200 shadow-none">
@@ -33,8 +33,8 @@ export default async function TeacherStudentsPage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-4">Étudiant</TableHead>
-                <TableHead>Formation</TableHead>
-                <TableHead>Spécialité</TableHead>
+                <TableHead>Département</TableHead>
+                <TableHead>Promotion</TableHead>
                 <TableHead>Groupe</TableHead>
                 <TableHead>Sujet</TableHead>
                 <TableHead className="w-32">Affecté le</TableHead>
@@ -62,10 +62,10 @@ export default async function TeacherStudentsPage() {
                       </span>
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
-                      {row.formationName}
+                      {row.departmentName}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
-                      {row.specialityName}
+                      {row.cohortCode}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
                       {row.groupName}

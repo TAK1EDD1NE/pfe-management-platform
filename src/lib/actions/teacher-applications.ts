@@ -12,7 +12,7 @@ import { HOME_BY_ROLE } from "@/lib/navigation";
 
 export async function decideApplicationAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "TEACHER") redirect(HOME_BY_ROLE[actor.role]);
 
   const parsed = applicationDecisionSchema.safeParse({

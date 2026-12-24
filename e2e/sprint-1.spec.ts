@@ -1,18 +1,12 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByLabel("Adresse email institutionnelle").fill(email);
-  await page.getByLabel("Mot de passe").fill(password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { ESTIN_PASSWORD, login, logout } from "./helpers";
 
 test("a teacher submits a topic that the administration validates", async ({
   page,
 }) => {
   const title = `Sujet E2E ${Date.now()}`;
 
-  await login(page, "k.benali@estin.dz", "Prof123!");
+  await login(page, "ens-0010@estin.dz");
   await expect(page).toHaveURL(/\/enseignant$/);
 
   await page.goto("/enseignant/sujets/nouveau");
@@ -37,10 +31,9 @@ test("a teacher submits a topic that the administration validates", async ({
   const teacherUrl = new URL(page.url());
   const subjectId = teacherUrl.pathname.split("/").pop();
 
-  await page.getByRole("button", { name: "Déconnexion" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await logout(page);
 
-  await login(page, "admin@estin.dz", "Admin123!");
+  await login(page, "adm-0001@estin.dz");
   await expect(page).toHaveURL(/\/admin$/);
 
   await page.goto(`/admin/sujets/${subjectId}`);
@@ -57,16 +50,23 @@ test("a teacher submits a topic that the administration validates", async ({
 });
 
 test("a student cannot reach the administration area", async ({ page }) => {
-  await login(page, "amine.mansouri@estin.dz", "Etudiant123!");
+  await login(page, "etu-0083@estin.dz");
   await expect(page).toHaveURL(/\/etudiant$/);
 
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/etudiant$/);
+  await expect(page.getByText("Accès refusé")).toBeVisible();
+  await expect(page).toHaveURL(/\/admin$/);
 });
 
-test("wrong credentials get a French error message", async ({ page }) => {
-  await login(page, "k.benali@estin.dz", "mauvais-mot-de-passe");
-  await expect(
-    page.getByText("Email ou mot de passe incorrect."),
-  ).toBeVisible();
+test("wrong credentials are refused by the identity server", async ({ page }) => {
+  await login(page, "ens-0010@estin.dz", "mauvais-mot-de-passe");
+  await expect(page).toHaveURL(/\/realms\/estin\/login-actions\//);
+  await expect(page.getByText(/mot de passe invalide/i)).toBeVisible();
+});
+
+test("an account without socle role is refused everywhere", async ({ page }) => {
+  await login(page, "tst-0001@estin.dz", ESTIN_PASSWORD);
+  // Le compte existe (mot de passe accepté par Keycloak) mais n'a aucun rôle du socle :
+  // la plateforme reste fermée et renvoie vers le formulaire de connexion.
+  await expect(page).toHaveURL(/\/connexion(\?.*)?$/);
 });
