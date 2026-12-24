@@ -2,6 +2,10 @@
 
 ## 1. Production : Vercel + Neon
 
+Prérequis socle ESTIN : le realm Keycloak (P1) doit autoriser l'URL publique de la plateforme
+comme URI de retour (`<url>/connexion/retour`, via une demande à l'équipe P1) et l'API du
+référentiel (P2) doit être joignable ; voir `docs/socle-estin.md`.
+
 1. Installer l'intégration **Neon** depuis le Marketplace Vercel (« Create New Neon
    Account ») : elle crée la base et injecte `DATABASE_URL` dans le projet.
 2. Utiliser la chaîne **pooled** (`...-pooler...`) et garder `DATABASE_POOL_MAX=3`.
@@ -10,7 +14,10 @@
 | Variable | Valeur |
 |---|---|
 | `DATABASE_URL` | chaîne Neon poolée, `sslmode=require` |
-| `SESSION_SECRET` | 32 caractères minimum, secret distinct par environnement |
+| `IDENTITY_ISSUER_URL` | `https://<keycloak>/realms/estin` — realm du socle (P1), l'URL publique du déploiement doit être autorisée en retour OIDC |
+| `IDENTITY_WEB_BASE_URL` | URL publique du déploiement, sans `/` final (ex. `https://pfe.vercel.app`) |
+| `IDENTITY_SESSION_SECRET` | 32 caractères minimum, secret distinct par environnement (`openssl rand -base64 32`) |
+| `CORE_DATA_URL` | URL publique de l'API du référentiel (P2, `/api/v1/core-data/…`) |
 | `BLOB_READ_WRITE_TOKEN` | jeton du store Vercel Blob (documents) |
 
 4. Depuis un poste opérateur, appliquer le schéma puis le jeu de démonstration :
@@ -48,7 +55,7 @@ La stack démarre PostgreSQL, applique les migrations (service `migrate`), puis 
 l'application sur http://localhost:3000. Pour changer le secret :
 
 ```bash
-SESSION_SECRET='...' docker compose up --build
+IDENTITY_SESSION_SECRET='...' docker compose up --build
 ```
 
 Reconstruction manuelle de l'image applicative :
@@ -57,7 +64,7 @@ Reconstruction manuelle de l'image applicative :
 docker build --target runner -t pfe-estin .
 docker run --rm -p 3000:3000 \
   -e DATABASE_URL='postgres://pfe:pfe@host:5432/pfe' \
-  -e SESSION_SECRET='...' pfe-estin
+  -e IDENTITY_SESSION_SECRET='...' -e CORE_DATA_URL='http://host.docker.internal:4011' pfe-estin
 ```
 
 Le `Dockerfile` comporte trois étapes : `builder` (build Next.js), `migrator`

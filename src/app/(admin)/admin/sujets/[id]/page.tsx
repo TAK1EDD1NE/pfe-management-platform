@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import { ArrowLeft, CalendarDays, UserRound, Users } from "lucide-react";
 import { getDb } from "@/lib/db";
-import { auditLogs, users } from "@/lib/db/schema";
+import { auditLogs } from "@/lib/db/schema";
 import { requirePage } from "@/lib/auth/guards";
+import { resolveActors } from "@/lib/services/reference";
 import { getSubjectDetail } from "@/lib/services/subjects";
 import { PageHeader } from "@/components/app-shell";
 import { SubjectStatusBadge } from "@/components/subjects/subject-status-badge";
@@ -49,19 +50,23 @@ export default async function AdminSubjectDetail({
   const detail = await getSubjectDetail(db, id);
   if (!detail) notFound();
 
-  const trail = await db
+  const rawTrail = await db
     .select({
       id: auditLogs.id,
       action: auditLogs.action,
       createdAt: auditLogs.createdAt,
-      firstName: users.firstName,
-      lastName: users.lastName,
+      actorId: auditLogs.actorId,
     })
     .from(auditLogs)
-    .leftJoin(users, eq(users.id, auditLogs.actorId))
     .where(eq(auditLogs.entityId, id))
     .orderBy(desc(auditLogs.createdAt))
     .limit(20);
+  const trailActors = await resolveActors(rawTrail.map((row) => row.actorId));
+  const trail = rawTrail.map(({ actorId, ...row }) => ({
+    ...row,
+    firstName: actorId ? trailActors.get(actorId)?.firstName ?? null : null,
+    lastName: actorId ? trailActors.get(actorId)?.lastName ?? null : null,
+  }));
 
   const { subject } = detail;
   const waiting = subject.status === "SUBMITTED" || subject.status === "UNDER_REVIEW";

@@ -37,7 +37,7 @@ export default async function AdminDossierDetail({
 
       <PageHeader
         title={`${dossier.studentLastName} ${dossier.studentFirstName}`}
-        description={`${dossier.formationName} · ${dossier.specialityName} · ${dossier.groupName}`}
+        description={`${dossier.departmentName} · ${dossier.cohortCode} · ${dossier.groupName}`}
       />
 
       <div className="mb-4">

@@ -22,7 +22,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const actor = await currentUser();
-  if (!actor) return NextResponse.redirect(new URL("/login", request.url), 303);
+  if (!actor) return NextResponse.redirect(new URL("/connexion", request.url), 303);
 
   const { id } = await params;
   const form = await request.formData();

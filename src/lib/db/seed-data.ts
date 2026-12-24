@@ -1,98 +1,8 @@
+// Identifiants de démonstration : ceux du référentiel fictif du socle ESTIN (P2).
 export const YEAR = "2026-2027";
 
-export const formations = [
-  { code: "SI", name: "Systèmes d'information" },
-  { code: "GL", name: "Génie logiciel" },
-  { code: "IA", name: "Intelligence artificielle" },
-];
-
-export const specialities = [
-  { formation: "SI", code: "SI", name: "Systèmes d'information" },
-  { formation: "SI", code: "CYBER", name: "Cybersécurité" },
-  { formation: "GL", code: "GL", name: "Génie logiciel" },
-  { formation: "GL", code: "MOBILE", name: "Développement mobile" },
-  { formation: "IA", code: "IA", name: "Intelligence artificielle" },
-  { formation: "IA", code: "DATA", name: "Science des données" },
-];
-
-export const groups = [
-  { speciality: "SI", name: "SI-1" },
-  { speciality: "SI", name: "SI-2" },
-  { speciality: "CYBER", name: "CY-1" },
-  { speciality: "CYBER", name: "CY-2" },
-  { speciality: "GL", name: "GL-1" },
-  { speciality: "GL", name: "GL-2" },
-  { speciality: "MOBILE", name: "MOB-1" },
-  { speciality: "MOBILE", name: "MOB-2" },
-  { speciality: "IA", name: "IA-1" },
-  { speciality: "IA", name: "IA-2" },
-  { speciality: "DATA", name: "DATA-1" },
-  { speciality: "DATA", name: "DATA-2" },
-];
-
-export const rooms = [
-  { name: "Amphi A", capacity: 120 },
-  { name: "Amphi B", capacity: 90 },
-  { name: "Salle 101", capacity: 40 },
-  { name: "Salle 102", capacity: 40 },
-  { name: "Salle 201", capacity: 30 },
-  { name: "Laboratoire IA", capacity: 25 },
-];
-
-export const teachers = [
-  { firstName: "Karim", lastName: "Benali", email: "k.benali@estin.dz", department: "Informatique" },
-  { firstName: "Nadia", lastName: "Haddad", email: "n.haddad@estin.dz", department: "Informatique" },
-  { firstName: "Yacine", lastName: "Bouzid", email: "y.bouzid@estin.dz", department: "Informatique" },
-  { firstName: "Lila", lastName: "Sahraoui", email: "l.sahraoui@estin.dz", department: "Mathématiques" },
-  { firstName: "Omar", lastName: "Ferhat", email: "o.ferhat@estin.dz", department: "Informatique" },
-  { firstName: "Samia", lastName: "Belkacem", email: "s.belkacem@estin.dz", department: "Réseaux" },
-  { firstName: "Rachid", lastName: "Meziane", email: "r.meziane@estin.dz", department: "Informatique" },
-  { firstName: "Ines", lastName: "Toumi", email: "i.toumi@estin.dz", department: "Intelligence artificielle" },
-];
-
-const studentNames: Array<[string, string]> = [
-  ["Amine", "Mansouri"],
-  ["Sara", "Bourenane"],
-  ["Mohamed", "Zerrouki"],
-  ["Yasmine", "Khelifi"],
-  ["Ilyes", "Bensalem"],
-  ["Nour", "Ait Ahmed"],
-  ["Anis", "Belhadj"],
-  ["Meriem", "Chaoui"],
-  ["Walid", "Djebbar"],
-  ["Rania", "Guerroudj"],
-  ["Sofiane", "Hamdi"],
-  ["Lina", "Kaci"],
-  ["Bilal", "Lounis"],
-  ["Aya", "Mebarki"],
-  ["Houssem", "Naceri"],
-  ["Kenza", "Ould Ali"],
-  ["Zakaria", "Rahmani"],
-  ["Sirine", "Saidi"],
-  ["Adel", "Taleb"],
-  ["Maya", "Yahiaoui"],
-  ["Islam", "Boudja"],
-  ["Farouk", "Chikhi"],
-  ["Dounia", "El Hadi"],
-  ["Ayoub", "Ghezal"],
-];
-
-export const students = studentNames.map(([firstName, lastName], index) => {
-  const speciality = specialities[index % specialities.length];
-  const group = groups.find((entry) => entry.speciality === speciality.code) ??
-    groups[index % groups.length];
-  return {
-    firstName,
-    lastName,
-    email: `${firstName.toLowerCase()}.${lastName.toLowerCase().replace(/[^a-z]/g, "")}@estin.dz`,
-    studentNumber: `2026${String(index + 1).padStart(4, "0")}`,
-    speciality: speciality.code,
-    group: group.name,
-  };
-});
-
 export type SeedSubject = {
-  teacherEmail: string;
+  teacherId: string;
   title: string;
   description: string;
   problem: string;
@@ -108,7 +18,7 @@ export type SeedSubject = {
 
 export const seedSubjects: SeedSubject[] = [
   {
-    teacherEmail: "k.benali@estin.dz",
+    teacherId: "ens-0010",
     title: "Prédiction du trafic urbain par apprentissage automatique",
     description:
       "Concevoir un service de prévision de la congestion routière à partir des données historiques et des capteurs de la ville de Constantine.",
@@ -123,7 +33,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-14T09:10:00Z",
   },
   {
-    teacherEmail: "n.haddad@estin.dz",
+    teacherId: "ens-0009",
     title: "Plateforme de télémédecine pour les zones rurales",
     description:
       "Développer une plateforme de prise de rendez-vous et de téléconsultation adaptée à une connexion internet limitée.",
@@ -138,7 +48,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-14T10:30:00Z",
   },
   {
-    teacherEmail: "y.bouzid@estin.dz",
+    teacherId: "ens-0018",
     title: "Détection de fraude bancaire en temps réel",
     description:
       "Mettre en place un moteur de détection d'anomalies sur des flux de transactions bancaires simulés.",
@@ -153,7 +63,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-15T08:45:00Z",
   },
   {
-    teacherEmail: "l.sahraoui@estin.dz",
+    teacherId: "ens-0013",
     title: "Système de recommandation de parcours universitaires",
     description:
       "Proposer aux nouveaux étudiants un parcours adapté à leurs résultats, leurs intérêts et les capacités de l'établissement.",
@@ -168,7 +78,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-16T13:20:00Z",
   },
   {
-    teacherEmail: "o.ferhat@estin.dz",
+    teacherId: "ens-0003",
     title: "Chatbot d'orientation pour les nouveaux bacheliers",
     description:
       "Créer un assistant conversationnel qui répond aux questions sur les filières, les prérequis et les procédures d'inscription.",
@@ -183,7 +93,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-20T09:00:00Z",
   },
   {
-    teacherEmail: "s.belkacem@estin.dz",
+    teacherId: "ens-0018",
     title: "Gestion intelligente des files d'attente hospitalières",
     description:
       "Optimiser l'accueil des patients d'un hôpital public grâce à une file d'attente numérique et une estimation du temps d'attente.",
@@ -198,7 +108,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-21T14:10:00Z",
   },
   {
-    teacherEmail: "r.meziane@estin.dz",
+    teacherId: "ens-0016",
     title: "Plateforme de gestion des projets de fin d'études",
     description:
       "Concevoir la plateforme institutionnelle qui dématérialise le processus PFE, de la proposition des sujets au dépôt du rapport de soutenance.",
@@ -214,7 +124,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-22T08:00:00Z",
   },
   {
-    teacherEmail: "i.toumi@estin.dz",
+    teacherId: "ens-0011",
     title: "Analyse de sentiments des avis clients en dialecte algérien",
     description:
       "Constituer un jeu de données d'avis en arabe dialectal et évaluer des modèles de classification de sentiment.",
@@ -231,7 +141,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-23T11:30:00Z",
   },
   {
-    teacherEmail: "k.benali@estin.dz",
+    teacherId: "ens-0010",
     title: "Système de covoiturage universitaire",
     description:
       "Mettre en relation les étudiants d'un même trajet avec un système de réservation et de notation.",
@@ -246,7 +156,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-11-02T16:40:00Z",
   },
   {
-    teacherEmail: "n.haddad@estin.dz",
+    teacherId: "ens-0009",
     title: "Tableau de bord énergétique pour bâtiments intelligents",
     description:
       "Visualiser et analyser la consommation énergétique d'un bâtiment à partir de capteurs simulés.",
@@ -263,7 +173,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-10-18T10:00:00Z",
   },
   {
-    teacherEmail: "y.bouzid@estin.dz",
+    teacherId: "ens-0015",
     title: "Reconnaissance automatique de plaques d'immatriculation",
     description:
       "Détecter et lire les plaques algériennes sur des images de caméras de surveillance.",
@@ -278,7 +188,7 @@ export const seedSubjects: SeedSubject[] = [
     createdAt: "2026-09-20T09:00:00Z",
   },
   {
-    teacherEmail: "l.sahraoui@estin.dz",
+    teacherId: "ens-0013",
     title: "Assistant vocal pour personnes malvoyantes",
     description:
       "Développer un assistant qui décrit l'environnement proche et lit les documents à haute voix.",

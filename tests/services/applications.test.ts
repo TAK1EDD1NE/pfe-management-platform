@@ -1,18 +1,12 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createInMemoryDb } from "@/lib/db";
 import {
   applications,
   assignments,
   auditLogs,
-  formations,
-  groups,
   notifications,
-  specialities,
-  studentProfiles,
   subjects,
-  teacherProfiles,
-  users,
 } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth/guards";
 import {
@@ -24,6 +18,11 @@ import {
   listUnassignedStudents,
   withdrawApplication,
 } from "@/lib/services/applications";
+import { installCoreDataMock } from "../helpers/core-data";
+
+beforeAll(() => {
+  installCoreDataMock();
+});
 
 const created: Array<{ pglite: { close: () => Promise<void> } }> = [];
 
@@ -33,21 +32,42 @@ afterAll(async () => {
 
 const YEAR = "2026-2027";
 
-function sessionOf(user: {
-  id: string;
-  role: "ADMIN" | "TEACHER" | "STUDENT";
-  firstName: string;
-  lastName: string;
-  email: string;
-}): SessionUser {
-  return {
-    userId: user.id,
-    role: user.role,
-    firstName: user.firstName,
-    lastName: user.lastName,
-    email: user.email,
-  };
-}
+// Identités du socle ESTIN (P1/P2) : aucun compte n'est stocké par le module PFE.
+const ADMIN: SessionUser = {
+  userId: "adm-0001",
+  role: "ADMIN",
+  firstName: "Administration",
+  lastName: "",
+  email: "adm-0001@estin.dz",
+};
+const TEACHER: SessionUser = {
+  userId: "ens-0010",
+  role: "TEACHER",
+  firstName: "Meriem",
+  lastName: "Lounis",
+  email: "meriem.lounis@estin.test",
+};
+const OTHER_TEACHER: SessionUser = {
+  userId: "ens-0015",
+  role: "TEACHER",
+  firstName: "Yacine",
+  lastName: "Brahimi",
+  email: "yacine.brahimi@estin.test",
+};
+const STUDENT: SessionUser = {
+  userId: "etu-0083",
+  role: "STUDENT",
+  firstName: "Karim",
+  lastName: "Ouali",
+  email: "karim.ouali@etu.estin.test",
+};
+const OTHER_STUDENT: SessionUser = {
+  userId: "etu-0084",
+  role: "STUDENT",
+  firstName: "Sofiane",
+  lastName: "Taleb",
+  email: "sofiane.taleb@etu.estin.test",
+};
 
 const subjectPayload = {
   description: "Description détaillée du sujet de démonstration pour les tests.",
@@ -63,83 +83,11 @@ async function fixture() {
   const { db, pglite } = await createInMemoryDb();
   created.push({ pglite });
 
-  const [formation] = await db
-    .insert(formations)
-    .values({ code: "SI", name: "Systèmes d'information" })
-    .returning();
-  const [speciality] = await db
-    .insert(specialities)
-    .values({ formationId: formation.id, code: "SI", name: "Systèmes d'information" })
-    .returning();
-  const [group] = await db
-    .insert(groups)
-    .values({ specialityId: speciality.id, name: "SI-1" })
-    .returning();
-
-  const [admin] = await db
-    .insert(users)
-    .values({
-      email: "admin@estin.dz",
-      passwordHash: "x",
-      role: "ADMIN",
-      firstName: "Amina",
-      lastName: "Cherif",
-    })
-    .returning();
-  const [teacher] = await db
-    .insert(users)
-    .values({
-      email: "prof@estin.dz",
-      passwordHash: "x",
-      role: "TEACHER",
-      firstName: "Karim",
-      lastName: "Benali",
-    })
-    .returning();
-  const [otherTeacher] = await db
-    .insert(users)
-    .values({
-      email: "autre@estin.dz",
-      passwordHash: "x",
-      role: "TEACHER",
-      firstName: "Nadia",
-      lastName: "Haddad",
-    })
-    .returning();
-  await db.insert(teacherProfiles).values([
-    { userId: teacher.id, department: "Informatique" },
-    { userId: otherTeacher.id, department: "Informatique" },
-  ]);
-
-  const students = [];
-  for (const [index, name] of ["Amine Mansouri", "Sara Bourenane"].entries()) {
-    const [firstName, lastName] = name.split(" ");
-    const [row] = await db
-      .insert(users)
-      .values({
-        email: `etu${index}@estin.dz`,
-        passwordHash: "x",
-        role: "STUDENT",
-        firstName,
-        lastName,
-      })
-      .returning();
-    await db.insert(studentProfiles).values({
-      userId: row.id,
-      studentNumber: `2026000${index + 1}`,
-      formationId: formation.id,
-      specialityId: speciality.id,
-      groupId: group.id,
-      academicYear: YEAR,
-    });
-    students.push(row);
-  }
-
   async function addSubject(title: string, capacity = 2) {
     const [row] = await db
       .insert(subjects)
       .values({
-        teacherId: teacher.id,
+        teacherId: TEACHER.userId,
         title,
         status: "APPROVED",
         publishedAt: new Date(),
@@ -155,14 +103,11 @@ async function fixture() {
 
   return {
     db,
-    admin: sessionOf(admin),
-    teacher: sessionOf(teacher),
-    otherTeacher: sessionOf(otherTeacher),
-    student: sessionOf(students[0]),
-    otherStudent: sessionOf(students[1]),
-    formation,
-    speciality,
-    group,
+    admin: ADMIN,
+    teacher: TEACHER,
+    otherTeacher: OTHER_TEACHER,
+    student: STUDENT,
+    otherStudent: OTHER_STUDENT,
     subjectA,
     subjectB,
     addSubject,
@@ -353,7 +298,7 @@ describe("application services", () => {
   });
 
   it("lists assignments with filters and identifies unassigned students", async () => {
-    const { db, student, otherStudent, teacher, subjectA, formation } =
+    const { db, student, otherStudent, teacher, subjectA } =
       await fixture();
     const { id } = await applyToSubject(db, student, { subjectId: subjectA.id });
     await decideApplication(db, teacher, {
@@ -363,16 +308,22 @@ describe("application services", () => {
 
     const all = await listAssignments(db, {});
     expect(all).toHaveLength(1);
-    expect(all[0].studentLastName).toBe("Mansouri");
+    expect(all[0].studentLastName).toBe("Ouali");
 
-    const byFormation = await listAssignments(db, { formationId: formation.id });
-    expect(byFormation).toHaveLength(1);
+    const byDepartment = await listAssignments(db, { departmentId: "dep-0002" });
+    expect(byDepartment).toHaveLength(1);
 
-    const byOther = await listAssignments(db, { q: "Bourenane" });
+    const byOther = await listAssignments(db, { q: "Taleb" });
     expect(byOther).toHaveLength(0);
 
+    const byCohort = await listAssignments(db, { cohortId: "pro-2026-3cs-ia" });
+    expect(byCohort).toHaveLength(1);
+    const byOtherDept = await listAssignments(db, { departmentId: "dep-0003" });
+    expect(byOtherDept).toHaveLength(0);
+
     const unassigned = await listUnassignedStudents(db);
-    expect(unassigned).toHaveLength(1);
-    expect(unassigned[0].userId).toBe(otherStudent.userId);
+    expect(unassigned).toHaveLength(7);
+    expect(unassigned.some((row) => row.userId === otherStudent.userId)).toBe(true);
+    expect(unassigned.some((row) => row.userId === student.userId)).toBe(false);
   });
 });

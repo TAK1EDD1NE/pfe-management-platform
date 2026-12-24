@@ -12,7 +12,7 @@ import { HOME_BY_ROLE } from "@/lib/navigation";
 
 export async function cancelAssignmentAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "ADMIN") redirect(HOME_BY_ROLE[actor.role]);
 
   const parsed = cancelAssignmentSchema.safeParse({

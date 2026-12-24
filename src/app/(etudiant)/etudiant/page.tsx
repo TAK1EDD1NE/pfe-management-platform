@@ -6,8 +6,8 @@ import {
   applications,
   assignments,
   subjects,
-  users,
 } from "@/lib/db/schema";
+import { loadDirectory, teacherNames } from "@/lib/services/reference";
 import { requirePage } from "@/lib/auth/guards";
 import { listDefenses } from "@/lib/services/defenses";
 import { PageHeader } from "@/components/app-shell";
@@ -34,7 +34,7 @@ export default async function StudentDashboard() {
   const user = await requirePage("STUDENT");
   const db = await getDb();
 
-  const [applicationRows, assignmentRows, defenseRows] = await Promise.all([
+  const [rawApplications, rawAssignments, defenseRows] = await Promise.all([
     db
       .select({
         id: applications.id,
@@ -42,12 +42,10 @@ export default async function StudentDashboard() {
         createdAt: applications.createdAt,
         subjectId: subjects.id,
         subjectTitle: subjects.title,
-        teacherFirstName: users.firstName,
-        teacherLastName: users.lastName,
+        teacherId: subjects.teacherId,
       })
       .from(applications)
       .innerJoin(subjects, eq(subjects.id, applications.subjectId))
-      .innerJoin(users, eq(users.id, subjects.teacherId))
       .where(eq(applications.studentId, user.userId))
       .orderBy(desc(applications.createdAt)),
     db
@@ -57,12 +55,10 @@ export default async function StudentDashboard() {
         assignedAt: assignments.assignedAt,
         subjectId: subjects.id,
         subjectTitle: subjects.title,
-        teacherFirstName: users.firstName,
-        teacherLastName: users.lastName,
+        teacherId: assignments.teacherId,
       })
       .from(assignments)
       .innerJoin(subjects, eq(subjects.id, assignments.subjectId))
-      .innerJoin(users, eq(users.id, assignments.teacherId))
       .where(
         and(
           eq(assignments.studentId, user.userId),
@@ -73,7 +69,15 @@ export default async function StudentDashboard() {
     listDefenses(db, { studentId: user.userId }),
   ]);
 
-  const assignment = assignmentRows[0];
+  const directory = await loadDirectory();
+  const applicationRows = rawApplications.map(({ teacherId, ...row }) => ({
+    ...row,
+    ...teacherNames(directory, teacherId),
+  }));
+  const rawAssignment = rawAssignments[0];
+  const assignment = rawAssignment
+    ? { ...rawAssignment, ...teacherNames(directory, rawAssignment.teacherId) }
+    : undefined;
 
   return (
     <div>

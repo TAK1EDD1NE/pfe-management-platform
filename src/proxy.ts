@@ -1,22 +1,8 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE } from "@/lib/auth/constants";
+import { createIdentityProxy } from "@/lib/estin/identity/web/next";
 
-/**
- * Presence check only: the real signature check runs in every page/action via
- * iron-session. Keeping the proxy crypto-free keeps it fast and edge-safe.
- */
-export default function proxy(request: NextRequest) {
-  const hasSession = request.cookies.has(SESSION_COOKIE);
-  if (!hasSession) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    url.searchParams.set("next", request.nextUrl.pathname);
-    return NextResponse.redirect(url);
-  }
-  return NextResponse.next();
-}
+// Fermé par défaut : toute page hors `/`, `/connexion/*`, `/deconnexion` et `/api/*` exige une
+// session Keycloak (socle P1) ; `/admin/*`, `/enseignant/*` et `/etudiant/*` exigent le rôle
+// correspondant. Le jeton d'accès (5 min) est renouvelé ici par le jeton de rafraîchissement.
+export const proxy = createIdentityProxy();
 
-export const config = {
-  matcher: ["/admin/:path*", "/enseignant/:path*", "/etudiant/:path*"],
-};
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };

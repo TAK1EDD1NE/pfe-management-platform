@@ -10,8 +10,8 @@ const COLUMNS: Array<{ label: string; width: number; value: (row: AssignmentRow)
     value: (row) => `${row.studentLastName} ${row.studentFirstName}`,
   },
   { label: "N°", width: 55, value: (row) => row.studentNumber },
-  { label: "Formation", width: 80, value: (row) => row.formationName },
-  { label: "Spécialité", width: 95, value: (row) => row.specialityName },
+  { label: "Département", width: 80, value: (row) => row.departmentName },
+  { label: "Promotion", width: 95, value: (row) => row.cohortCode },
   { label: "Groupe", width: 45, value: (row) => row.groupName },
   { label: "Sujet de PFE", width: 165, value: (row) => row.subjectTitle },
   {
@@ -146,8 +146,8 @@ export async function buildAssignmentsXlsx(
   sheet.columns = [
     { header: "Étudiant", key: "student", width: 26 },
     { header: "N° étudiant", key: "number", width: 14 },
-    { header: "Formation", key: "formation", width: 22 },
-    { header: "Spécialité", key: "speciality", width: 24 },
+    { header: "Département", key: "department", width: 22 },
+    { header: "Promotion", key: "cohort", width: 24 },
     { header: "Groupe", key: "group", width: 10 },
     { header: "Sujet de PFE", key: "subject", width: 42 },
     { header: "Encadrant", key: "teacher", width: 24 },
@@ -159,8 +159,8 @@ export async function buildAssignmentsXlsx(
     sheet.addRow({
       student: `${row.studentLastName} ${row.studentFirstName}`,
       number: row.studentNumber,
-      formation: row.formationName,
-      speciality: row.specialityName,
+      department: row.departmentName,
+      cohort: row.cohortCode,
       group: row.groupName,
       subject: row.subjectTitle,
       teacher: `${row.teacherLastName} ${row.teacherFirstName}`,

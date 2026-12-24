@@ -5,7 +5,6 @@ import { NavLink } from "@/components/nav-link";
 import type { SessionUser } from "@/lib/auth/guards";
 import { fr } from "@/lib/i18n/fr";
 import { CURRENT_SPRINT, NAV_BY_ROLE } from "@/lib/navigation";
-import { logoutAction } from "@/lib/auth/actions";
 
 export function AppShell({
   user,
@@ -53,7 +52,7 @@ export function AppShell({
               <p className="truncate text-[11px] text-slate-500">{user.email}</p>
             </div>
           </div>
-          <form action={logoutAction}>
+          <form method="post" action="/deconnexion">
             <Button
               type="submit"
               variant="outline"

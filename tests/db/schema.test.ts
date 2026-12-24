@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { createInMemoryDb } from "@/lib/db";
-import { roleEnum, subjectStatusEnum, users } from "@/lib/db/schema";
+import { roleEnum, subjectStatusEnum } from "@/lib/db/schema";
 
 const created: Array<{ pglite: { close: () => Promise<void> } }> = [];
 
@@ -10,7 +10,7 @@ afterAll(async () => {
 });
 
 describe("database schema", () => {
-  it("creates every table required by the functional spec", async () => {
+  it("creates the module PFE tables and no local reference-data tables", async () => {
     const { db, pglite } = await createInMemoryDb();
     created.push({ pglite });
 
@@ -25,17 +25,10 @@ describe("database schema", () => {
     );
 
     for (const expected of [
-      "users",
-      "student_profiles",
-      "teacher_profiles",
-      "formations",
-      "specialities",
-      "groups",
       "subjects",
       "applications",
       "assignments",
       "documents",
-      "rooms",
       "defenses",
       "jury_members",
       "defense_reports",
@@ -44,21 +37,41 @@ describe("database schema", () => {
     ]) {
       expect(tables.has(expected), `missing table ${expected}`).toBe(true);
     }
+
+    // Socle ESTIN (P1/P2) : ces données vivent dans le noyau, pas dans le module PFE.
+    for (const forbidden of [
+      "users",
+      "student_profiles",
+      "teacher_profiles",
+      "formations",
+      "specialities",
+      "groups",
+      "rooms",
+    ]) {
+      expect(tables.has(forbidden), `table ${forbidden} must not be stored locally`).toBe(false);
+    }
   });
 
-  it("enforces unique emails", async () => {
+  it("stores person and room references as socle identifiers (text)", async () => {
     const { db, pglite } = await createInMemoryDb();
     created.push({ pglite });
 
-    const row = {
-      email: "doublon@estin.dz",
-      passwordHash: "x",
-      role: "ADMIN" as const,
-      firstName: "A",
-      lastName: "B",
-    };
-    await db.insert(users).values(row);
-    await expect(db.insert(users).values(row)).rejects.toThrow();
+    const result = await db.execute<{
+      table_name: string;
+      column_name: string;
+      data_type: string;
+    }>(sql`
+      select table_name, column_name, data_type from information_schema.columns
+      where table_schema = 'public'
+        and column_name in ('teacher_id', 'student_id', 'room_id', 'uploaded_by', 'actor_id')
+    `);
+    const columns = (result as unknown as {
+      rows: { table_name: string; column_name: string; data_type: string }[];
+    }).rows;
+    expect(columns.length).toBeGreaterThan(0);
+    for (const column of columns) {
+      expect(column.data_type, `${column.table_name}.${column.column_name}`).toBe("text");
+    }
   });
 
   it("exposes the enum values from the specification", () => {

@@ -1,22 +1,14 @@
-import { and, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, count, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import type { Database } from "@/lib/db";
 import {
   applications,
   assignments,
-  formations,
-  groups,
-  specialities,
-  studentProfiles,
   subjects,
-  users,
   type ApplicationStatus,
   type AssignmentStatus,
 } from "@/lib/db/schema";
 import type { SessionUser } from "@/lib/auth/guards";
-import {
-  DomainError,
-} from "@/lib/domain/subjects";
+import { DomainError } from "@/lib/domain/subjects";
 import {
   assertApplicationPending,
   assertCanApply,
@@ -24,6 +16,15 @@ import {
 } from "@/lib/domain/applications";
 import { writeAudit } from "@/lib/audit";
 import { notify } from "@/lib/notifications";
+import {
+  listStudents,
+  loadDirectory,
+  studentView,
+  teacherNames,
+  studentsByIds,
+  type Directory,
+  type Student,
+} from "./reference";
 
 const LIVE_ASSIGNMENT = ne(assignments.status, "CANCELLED");
 
@@ -391,35 +392,59 @@ export async function listPublishedSubjects(
   const rows = await db
     .select({
       id: subjects.id,
+      teacherId: subjects.teacherId,
       title: subjects.title,
       description: subjects.description,
       technologies: subjects.technologies,
       capacity: subjects.capacity,
-      teacherFirstName: users.firstName,
-      teacherLastName: users.lastName,
-      usedSeats: sql<number>`(
-        select count(*) from ${assignments} a
-        where a.subject_id = ${subjects.id} and a.status <> 'CANCELLED'
-      )`.mapWith(Number),
-      applicationStatus: sql<ApplicationStatus | null>`(
-        select ap.status from ${applications} ap
-        where ap.subject_id = ${subjects.id} and ap.student_id = ${studentId}
-        limit 1
-      )`,
     })
     .from(subjects)
-    .innerJoin(users, eq(users.id, subjects.teacherId))
     .where(and(...conditions))
     .orderBy(desc(subjects.publishedAt), subjects.title);
 
-  return rows;
+  if (rows.length === 0) return [];
+  const subjectIds = rows.map((row) => row.id);
+  const [seatRows, statusRows, directory] = await Promise.all([
+    db
+      .select({ subjectId: assignments.subjectId, value: count() })
+      .from(assignments)
+      .where(
+        and(
+          inArray(assignments.subjectId, subjectIds),
+          ne(assignments.status, "CANCELLED"),
+        ),
+      )
+      .groupBy(assignments.subjectId),
+    db
+      .select({ subjectId: applications.subjectId, status: applications.status })
+      .from(applications)
+      .where(
+        and(
+          inArray(applications.subjectId, subjectIds),
+          eq(applications.studentId, studentId),
+        ),
+      ),
+    loadDirectory(),
+  ]);
+  const seatsBySubject = new Map(
+    seatRows.map((row) => [row.subjectId, Number(row.value)]),
+  );
+  const statusBySubject = new Map(
+    statusRows.map((row) => [row.subjectId, row.status]),
+  );
+  return rows.map(({ teacherId, ...row }) => ({
+    ...row,
+    usedSeats: seatsBySubject.get(row.id) ?? 0,
+    applicationStatus: statusBySubject.get(row.id) ?? null,
+    ...teacherNames(directory, teacherId),
+  }));
 }
 
 export async function listStudentApplications(
   db: Database,
   studentId: string,
 ) {
-  return db
+  const rows = await db
     .select({
       id: applications.id,
       status: applications.status,
@@ -429,14 +454,18 @@ export async function listStudentApplications(
       subjectId: subjects.id,
       subjectTitle: subjects.title,
       subjectStatus: subjects.status,
-      teacherFirstName: users.firstName,
-      teacherLastName: users.lastName,
+      teacherId: subjects.teacherId,
     })
     .from(applications)
     .innerJoin(subjects, eq(subjects.id, applications.subjectId))
-    .innerJoin(users, eq(users.id, subjects.teacherId))
     .where(eq(applications.studentId, studentId))
     .orderBy(desc(applications.createdAt));
+  if (rows.length === 0) return [];
+  const directory = await loadDirectory();
+  return rows.map(({ teacherId, ...row }) => ({
+    ...row,
+    ...teacherNames(directory, teacherId),
+  }));
 }
 
 export type TeacherApplicationRow = {
@@ -449,7 +478,7 @@ export type TeacherApplicationRow = {
   studentFirstName: string;
   studentLastName: string;
   studentNumber: string;
-  specialityName: string;
+  cohortCode: string;
   groupName: string;
 };
 
@@ -462,7 +491,7 @@ export async function listTeacherApplications(
   if (filter.subjectId) conditions.push(eq(applications.subjectId, filter.subjectId));
   if (filter.status) conditions.push(eq(applications.status, filter.status));
 
-  return db
+  const rows = await db
     .select({
       id: applications.id,
       status: applications.status,
@@ -470,29 +499,35 @@ export async function listTeacherApplications(
       createdAt: applications.createdAt,
       subjectId: subjects.id,
       subjectTitle: subjects.title,
-      studentFirstName: users.firstName,
-      studentLastName: users.lastName,
-      studentNumber: studentProfiles.studentNumber,
-      specialityName: specialities.name,
-      groupName: groups.name,
+      studentId: applications.studentId,
     })
     .from(applications)
     .innerJoin(subjects, eq(subjects.id, applications.subjectId))
-    .innerJoin(users, eq(users.id, applications.studentId))
-    .innerJoin(studentProfiles, eq(studentProfiles.userId, applications.studentId))
-    .innerJoin(specialities, eq(specialities.id, studentProfiles.specialityId))
-    .innerJoin(groups, eq(groups.id, studentProfiles.groupId))
     .where(and(...conditions))
     .orderBy(desc(applications.createdAt));
-}
 
-const teacherUser = alias(users, "teacher_user");
-const studentUser = alias(users, "student_user");
+  if (rows.length === 0) return [];
+  const [directory, students] = await Promise.all([
+    loadDirectory(),
+    studentsByIds(rows.map((row) => row.studentId)),
+  ]);
+  return rows.map(({ studentId, ...row }) => {
+    const view = studentView(directory, students.get(studentId), studentId);
+    return {
+      ...row,
+      studentFirstName: view.studentFirstName,
+      studentLastName: view.studentLastName,
+      studentNumber: view.studentNumber,
+      cohortCode: view.cohortCode,
+      groupName: view.groupName,
+    };
+  });
+}
 
 export type AssignmentFilters = {
   assignmentId?: string;
-  formationId?: string;
-  specialityId?: string;
+  departmentId?: string;
+  cohortId?: string;
   groupId?: string;
   teacherId?: string;
   status?: AssignmentStatus;
@@ -511,13 +546,29 @@ export type AssignmentRow = {
   studentFirstName: string;
   studentLastName: string;
   studentNumber: string;
-  formationName: string;
-  specialityName: string;
+  departmentName: string;
+  cohortCode: string;
   groupName: string;
   subjectTitle: string;
   teacherFirstName: string;
   teacherLastName: string;
 };
+
+function withStudentView(
+  directory: Directory,
+  student: Student | undefined,
+  studentId: string,
+) {
+  const view = studentView(directory, student, studentId);
+  return {
+    studentFirstName: view.studentFirstName,
+    studentLastName: view.studentLastName,
+    studentNumber: view.studentNumber,
+    departmentName: view.departmentName,
+    cohortCode: view.cohortCode,
+    groupName: view.groupName,
+  };
+}
 
 export async function listAssignments(
   db: Database,
@@ -525,26 +576,47 @@ export async function listAssignments(
 ): Promise<AssignmentRow[]> {
   const conditions = [];
   if (filter.assignmentId) conditions.push(eq(assignments.id, filter.assignmentId));
-  if (filter.formationId) conditions.push(eq(studentProfiles.formationId, filter.formationId));
-  if (filter.specialityId) {
-    conditions.push(eq(studentProfiles.specialityId, filter.specialityId));
-  }
-  if (filter.groupId) conditions.push(eq(studentProfiles.groupId, filter.groupId));
   if (filter.teacherId) conditions.push(eq(subjects.teacherId, filter.teacherId));
   if (filter.status) conditions.push(eq(assignments.status, filter.status));
+
+  // Filtres « personne » : le référentiel (P2) résout les identifiants d'étudiants.
+  if (filter.departmentId || filter.cohortId || filter.groupId) {
+    const students = await listStudents({
+      departmentId: filter.departmentId,
+      cohortId: filter.cohortId,
+      groupId: filter.groupId,
+    });
+    if (students.length === 0) return [];
+    conditions.push(
+      inArray(
+        assignments.studentId,
+        students.map((student) => student.id),
+      ),
+    );
+  }
   if (filter.q) {
     const pattern = `%${filter.q}%`;
+    const matchingStudents = await listStudents({
+      q: filter.q,
+      departmentId: filter.departmentId,
+      cohortId: filter.cohortId,
+      groupId: filter.groupId,
+    });
+    const byTitle = ilike(subjects.title, pattern);
     conditions.push(
-      or(
-        ilike(studentUser.firstName, pattern),
-        ilike(studentUser.lastName, pattern),
-        ilike(studentProfiles.studentNumber, pattern),
-        ilike(subjects.title, pattern),
-      )!,
+      matchingStudents.length > 0
+        ? or(
+            byTitle,
+            inArray(
+              assignments.studentId,
+              matchingStudents.map((student) => student.id),
+            ),
+          )!
+        : byTitle,
     );
   }
 
-  return db
+  const rows = await db
     .select({
       id: assignments.id,
       subjectId: assignments.subjectId,
@@ -553,27 +625,24 @@ export async function listAssignments(
       status: assignments.status,
       assignedAt: assignments.assignedAt,
       validatedAt: assignments.validatedAt,
-      studentFirstName: studentUser.firstName,
-      studentLastName: studentUser.lastName,
-      studentNumber: studentProfiles.studentNumber,
-      formationName: formations.name,
-      specialityName: specialities.name,
-      groupName: groups.name,
       subjectTitle: subjects.title,
-      teacherFirstName: teacherUser.firstName,
-      teacherLastName: teacherUser.lastName,
     })
     .from(assignments)
     .innerJoin(subjects, eq(subjects.id, assignments.subjectId))
-    .innerJoin(teacherUser, eq(teacherUser.id, subjects.teacherId))
-    .innerJoin(studentUser, eq(studentUser.id, assignments.studentId))
-    .innerJoin(studentProfiles, eq(studentProfiles.userId, assignments.studentId))
-    .innerJoin(formations, eq(formations.id, studentProfiles.formationId))
-    .innerJoin(specialities, eq(specialities.id, studentProfiles.specialityId))
-    .innerJoin(groups, eq(groups.id, studentProfiles.groupId))
     .where(conditions.length > 0 ? and(...conditions) : undefined)
     .orderBy(desc(assignments.assignedAt))
     .limit(filter.limit ?? 500);
+
+  if (rows.length === 0) return [];
+  const [directory, students] = await Promise.all([
+    loadDirectory(),
+    studentsByIds(rows.map((row) => row.studentId)),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    ...withStudentView(directory, students.get(row.studentId), row.studentId),
+    ...teacherNames(directory, row.teacherId),
+  }));
 }
 
 export async function listUnassignedStudents(
@@ -584,35 +653,39 @@ export async function listUnassignedStudents(
     firstName: string;
     lastName: string;
     studentNumber: string;
-    formationName: string;
-    specialityName: string;
+    departmentName: string;
+    cohortCode: string;
     groupName: string;
   }>
 > {
-  return db
-    .select({
-      userId: studentUser.id,
-      firstName: studentUser.firstName,
-      lastName: studentUser.lastName,
-      studentNumber: studentProfiles.studentNumber,
-      formationName: formations.name,
-      specialityName: specialities.name,
-      groupName: groups.name,
+  const [students, directory, liveRows] = await Promise.all([
+    listStudents(),
+    loadDirectory(),
+    db
+      .select({ studentId: assignments.studentId })
+      .from(assignments)
+      .where(LIVE_ASSIGNMENT),
+  ]);
+  const assigned = new Set(liveRows.map((row) => row.studentId));
+  return students
+    .filter((student) => !assigned.has(student.id))
+    .map((student) => {
+      const view = studentView(directory, student, student.id);
+      return {
+        userId: student.id,
+        firstName: view.studentFirstName,
+        lastName: view.studentLastName,
+        studentNumber: view.studentNumber,
+        departmentName: view.departmentName,
+        cohortCode: view.cohortCode,
+        groupName: view.groupName,
+      };
     })
-    .from(studentUser)
-    .innerJoin(studentProfiles, eq(studentProfiles.userId, studentUser.id))
-    .innerJoin(formations, eq(formations.id, studentProfiles.formationId))
-    .innerJoin(specialities, eq(specialities.id, studentProfiles.specialityId))
-    .innerJoin(groups, eq(groups.id, studentProfiles.groupId))
-    .leftJoin(
-      assignments,
-      and(
-        eq(assignments.studentId, studentUser.id),
-        ne(assignments.status, "CANCELLED"),
-      ),
-    )
-    .where(and(eq(studentUser.role, "STUDENT"), isNull(assignments.id)))
-    .orderBy(studentUser.lastName, studentUser.firstName);
+    .sort(
+      (a, b) =>
+        a.lastName.localeCompare(b.lastName) ||
+        a.firstName.localeCompare(b.firstName),
+    );
 }
 
 export type StudentAssignmentRow = {
@@ -620,8 +693,8 @@ export type StudentAssignmentRow = {
   firstName: string;
   lastName: string;
   studentNumber: string;
-  formationName: string;
-  specialityName: string;
+  departmentName: string;
+  cohortCode: string;
   groupName: string;
   assignmentStatus: AssignmentStatus | null;
   subjectTitle: string | null;
@@ -633,73 +706,82 @@ export type StudentAssignmentRow = {
 export async function listStudentsWithAssignment(
   db: Database,
   filter: {
-    formationId?: string;
-    specialityId?: string;
+    departmentId?: string;
+    cohortId?: string;
     groupId?: string;
     q?: string;
     assigned?: "yes" | "no";
   } = {},
 ): Promise<StudentAssignmentRow[]> {
-  const conditions = [eq(studentUser.role, "STUDENT")];
-  if (filter.formationId) {
-    conditions.push(eq(studentProfiles.formationId, filter.formationId));
-  }
-  if (filter.specialityId) {
-    conditions.push(eq(studentProfiles.specialityId, filter.specialityId));
-  }
-  if (filter.groupId) conditions.push(eq(studentProfiles.groupId, filter.groupId));
-  if (filter.q) {
-    const pattern = `%${filter.q}%`;
-    conditions.push(
-      or(
-        ilike(studentUser.firstName, pattern),
-        ilike(studentUser.lastName, pattern),
-        ilike(studentProfiles.studentNumber, pattern),
-      )!,
-    );
-  }
-  if (filter.assigned === "yes") conditions.push(isNotNull(assignments.id));
-  if (filter.assigned === "no") conditions.push(isNull(assignments.id));
+  const [students, directory] = await Promise.all([
+    listStudents({
+      departmentId: filter.departmentId,
+      cohortId: filter.cohortId,
+      groupId: filter.groupId,
+      q: filter.q,
+    }),
+    loadDirectory(),
+  ]);
+  if (students.length === 0) return [];
 
-  return db
+  const liveRows = await db
     .select({
-      userId: studentUser.id,
-      firstName: studentUser.firstName,
-      lastName: studentUser.lastName,
-      studentNumber: studentProfiles.studentNumber,
-      formationName: formations.name,
-      specialityName: specialities.name,
-      groupName: groups.name,
-      assignmentStatus: assignments.status,
+      studentId: assignments.studentId,
+      status: assignments.status,
       subjectTitle: subjects.title,
-      teacherFirstName: teacherUser.firstName,
-      teacherLastName: teacherUser.lastName,
+      teacherId: subjects.teacherId,
       assignedAt: assignments.assignedAt,
     })
-    .from(studentUser)
-    .innerJoin(studentProfiles, eq(studentProfiles.userId, studentUser.id))
-    .innerJoin(formations, eq(formations.id, studentProfiles.formationId))
-    .innerJoin(specialities, eq(specialities.id, studentProfiles.specialityId))
-    .innerJoin(groups, eq(groups.id, studentProfiles.groupId))
-    .leftJoin(
-      assignments,
-      and(
-        eq(assignments.studentId, studentUser.id),
-        ne(assignments.status, "CANCELLED"),
-      ),
-    )
+    .from(assignments)
     .leftJoin(subjects, eq(subjects.id, assignments.subjectId))
-    .leftJoin(teacherUser, eq(teacherUser.id, subjects.teacherId))
-    .where(and(...conditions))
-    .orderBy(studentUser.lastName, studentUser.firstName);
+    .where(
+      and(
+        LIVE_ASSIGNMENT,
+        inArray(
+          assignments.studentId,
+          students.map((student) => student.id),
+        ),
+      ),
+    );
+  const byStudent = new Map(liveRows.map((row) => [row.studentId, row]));
+
+  return students
+    .map((student) => {
+      const view = studentView(directory, student, student.id);
+      const assignment = byStudent.get(student.id);
+      const teacher = assignment
+        ? teacherNames(directory, assignment.teacherId ?? "")
+        : null;
+      return {
+        userId: student.id,
+        firstName: view.studentFirstName,
+        lastName: view.studentLastName,
+        studentNumber: view.studentNumber,
+        departmentName: view.departmentName,
+        cohortCode: view.cohortCode,
+        groupName: view.groupName,
+        assignmentStatus: assignment?.status ?? null,
+        subjectTitle: assignment?.subjectTitle ?? null,
+        teacherFirstName: teacher?.teacherFirstName ?? null,
+        teacherLastName: teacher?.teacherLastName ?? null,
+        assignedAt: assignment?.assignedAt ?? null,
+      };
+    })
+    .filter((row) => {
+      if (filter.assigned === "yes") return row.assignmentStatus !== null;
+      if (filter.assigned === "no") return row.assignmentStatus === null;
+      return true;
+    })
+    .sort(
+      (a, b) =>
+        a.lastName.localeCompare(b.lastName) ||
+        a.firstName.localeCompare(b.firstName),
+    );
 }
 
 export async function assignmentStats(db: Database) {
-  const [totalStudents, assigned, pending] = await Promise.all([
-    db
-      .select({ value: count() })
-      .from(users)
-      .where(eq(users.role, "STUDENT")),
+  const [students, assigned, pending] = await Promise.all([
+    listStudents(),
     db
       .select({ value: sql<number>`count(distinct ${assignments.studentId})`.mapWith(Number) })
       .from(assignments)
@@ -710,7 +792,7 @@ export async function assignmentStats(db: Database) {
       .where(eq(applications.status, "PENDING")),
   ]);
 
-  const total = Number(totalStudents[0]?.value ?? 0);
+  const total = students.length;
   const assignedCount = Number(assigned[0]?.value ?? 0);
   return {
     totalStudents: total,

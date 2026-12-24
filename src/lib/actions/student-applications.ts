@@ -15,7 +15,7 @@ import { HOME_BY_ROLE } from "@/lib/navigation";
 
 export async function applyAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "STUDENT") redirect(HOME_BY_ROLE[actor.role]);
 
   const parsed = applicationSchema.safeParse({
@@ -48,7 +48,7 @@ export async function applyAction(formData: FormData): Promise<void> {
 
 export async function withdrawAction(formData: FormData): Promise<void> {
   const actor = await currentUser();
-  if (!actor) redirect("/login");
+  if (!actor) redirect("/connexion");
   if (actor.role !== "STUDENT") redirect(HOME_BY_ROLE[actor.role]);
 
   const applicationId = String(formData.get("applicationId") ?? "");

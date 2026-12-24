@@ -1,25 +1,18 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function logout(page: Page) {
-  await page.getByRole("button", { name: "Déconnexion" }).click();
-  await expect(page).toHaveURL(/\/login$/);
-}
-
-async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByLabel("Adresse email institutionnelle").fill(email);
-  await page.getByLabel("Mot de passe").fill(password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-}
+import { expect, test } from "@playwright/test";
+import { login, logout } from "./helpers";
 
 test("student applies, teacher assigns, administration exports", async ({ page }) => {
   const motivation = `Candidature E2E ${Date.now()}`;
 
-  await login(page, "islam.boudja@estin.dz", "Etudiant123!");
+  // etu-0055 (Nassim Mansouri) n'a ni candidature ni affectation dans le jeu de départ.
+  await login(page, "etu-0055@estin.dz");
   await expect(page).toHaveURL(/\/etudiant$/);
 
   await page.goto("/etudiant/sujets");
-  await page.getByText("Détection de fraude bancaire en temps réel").first().click();
+  await page
+    .getByText("Prédiction du trafic urbain par apprentissage automatique")
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/etudiant\/sujets\/[0-9a-f-]+$/);
 
   await page.getByLabel("Motivation (facultative)").fill(motivation);
@@ -28,7 +21,8 @@ test("student applies, teacher assigns, administration exports", async ({ page }
 
   await logout(page);
 
-  await login(page, "y.bouzid@estin.dz", "Prof123!");
+  // ens-0010 (Meriem Lounis) est l'enseignante du sujet « Prédiction du trafic urbain ».
+  await login(page, "ens-0010@estin.dz");
   await expect(page).toHaveURL(/\/enseignant$/);
 
   await page.goto("/enseignant/candidatures");
@@ -41,19 +35,19 @@ test("student applies, teacher assigns, administration exports", async ({ page }
 
   await logout(page);
 
-  await login(page, "islam.boudja@estin.dz", "Etudiant123!");
+  await login(page, "etu-0055@estin.dz");
   await expect(page).toHaveURL(/\/etudiant$/);
   await page.goto("/etudiant");
   await expect(
-    page.getByText("Détection de fraude bancaire en temps réel").first(),
+    page.getByText("Prédiction du trafic urbain par apprentissage automatique").first(),
   ).toBeVisible();
 
   await logout(page);
 
-  await login(page, "admin@estin.dz", "Admin123!");
+  await login(page, "adm-0001@estin.dz");
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/affectations");
-  await expect(page.getByText("Boudja Islam").first()).toBeVisible();
+  await expect(page.getByText("Mansouri Nassim").first()).toBeVisible();
 
   const pdf = await page.request.get("/api/exports/affectations?format=pdf");
   expect(pdf.status()).toBe(200);

@@ -22,8 +22,8 @@ export default async function AdminStudentsPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    formationId?: string;
-    specialityId?: string;
+    departmentId?: string;
+    cohortId?: string;
     groupId?: string;
     assigned?: string;
     q?: string;
@@ -39,13 +39,13 @@ export default async function AdminStudentsPage({
   const db = await getDb();
   const [rows, reference] = await Promise.all([
     listStudentsWithAssignment(db, {
-      formationId: params.formationId,
-      specialityId: params.specialityId,
+      departmentId: params.departmentId,
+      cohortId: params.cohortId,
       groupId: params.groupId,
       q: params.q?.trim() || undefined,
       assigned,
     }),
-    getReferenceData(db),
+    getReferenceData(),
   ]);
 
   return (
@@ -60,26 +60,26 @@ export default async function AdminStudentsPage({
         className="mb-4 grid gap-2 rounded-md border border-slate-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-5"
       >
         <select
-          name="formationId"
-          defaultValue={params.formationId ?? ""}
+          name="departmentId"
+          defaultValue={params.departmentId ?? ""}
           className="h-8 rounded-lg border border-input bg-white px-2 text-[12px]"
         >
-          <option value="">Toutes formations</option>
-          {reference.formations.map((formation) => (
-            <option key={formation.id} value={formation.id}>
-              {formation.name}
+          <option value="">Tous départements</option>
+          {reference.departments.map((department) => (
+            <option key={department.id} value={department.id}>
+              {department.name}
             </option>
           ))}
         </select>
         <select
-          name="specialityId"
-          defaultValue={params.specialityId ?? ""}
+          name="cohortId"
+          defaultValue={params.cohortId ?? ""}
           className="h-8 rounded-lg border border-input bg-white px-2 text-[12px]"
         >
-          <option value="">Toutes spécialités</option>
-          {reference.specialities.map((speciality) => (
-            <option key={speciality.id} value={speciality.id}>
-              {speciality.name}
+          <option value="">Toutes promotions</option>
+          {reference.cohorts.map((cohort) => (
+            <option key={cohort.id} value={cohort.id}>
+              {cohort.code} — {cohort.label}
             </option>
           ))}
         </select>
@@ -91,7 +91,7 @@ export default async function AdminStudentsPage({
           <option value="">Tous groupes</option>
           {reference.groups.map((group) => (
             <option key={group.id} value={group.id}>
-              {group.name}
+              {group.label}
             </option>
           ))}
         </select>
@@ -124,8 +124,8 @@ export default async function AdminStudentsPage({
               <TableRow className="hover:bg-transparent">
                 <TableHead className="pl-4">Étudiant</TableHead>
                 <TableHead>N°</TableHead>
-                <TableHead>Formation</TableHead>
-                <TableHead>Spécialité</TableHead>
+                <TableHead>Département</TableHead>
+                <TableHead>Promotion</TableHead>
                 <TableHead>Groupe</TableHead>
                 <TableHead>Sujet</TableHead>
                 <TableHead>Encadrant</TableHead>
@@ -152,10 +152,10 @@ export default async function AdminStudentsPage({
                       {row.studentNumber}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
-                      {row.formationName}
+                      {row.departmentName}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
-                      {row.specialityName}
+                      {row.cohortCode}
                     </TableCell>
                     <TableCell className="text-[12px] text-slate-600">
                       {row.groupName}
